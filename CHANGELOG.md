@@ -4,12 +4,16 @@
 
 ### Changed
 - Exports now keep numeric-looking values, such as dropdown option values like “01” or “1.50”, as text.
+- Cloning a Matrix field now names the copied entry types “{name} Copy” with a matching handle, and carries over their settings such as title, slug and status options, description, icon and colour.
 - The “Unused” label on the Fields page is now “Not in any layout”, and no longer counts field layouts that have been deleted.
 
 ### Fixed
 - Fixed editing a field through Field Manager resetting its translation method to “Not translatable”.
 - Fixed cloned fields losing the original field’s translation method.
 - Fixed editing a field through Field Manager clearing its column suffix.
+- Fixed an error when cloning a Neo field.
+- Fixed cloned Neo block types sharing field layout elements with the original field.
+- Fixed Neo block type colours and icons being left out of clones and exports.
 - Fixed errors when Field Manager actions receive a missing field, an unknown field type or no selected fields.
 
 ## 4.0.13 - 2026-11-24

@@ -57,4 +57,5 @@ return [
   'The below layouts belong to {elementGroup} that no longer exist.' => 'The below layouts belong to {elementGroup} that no longer exist.',
   'This field isn’t placed in any field layout.' => 'This field isn’t placed in any field layout.',
   'Type' => 'Type',
+  '{name} Copy' => '{name} Copy',
 ];

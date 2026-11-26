@@ -4,23 +4,18 @@ namespace verbb\fieldmanager\services;
 use verbb\fieldmanager\helpers\Plugin;
 
 use Craft;
-use craft\helpers\ArrayHelper;
 use craft\helpers\Json;
 use craft\fields\Matrix;
-use craft\fieldlayoutelements\CustomField;
 
 use yii\base\Component;
 
 use Throwable;
 
-use verbb\supertable\SuperTable;
-use verbb\supertable\fields\SuperTableField;
-
 use benf\neo\Plugin as Neo;
 use benf\neo\Field as NeoField;
 
-use craft\ckeditor\Plugin as CkEditor;
 use craft\ckeditor\Field as CkEditorField;
+use craft\ckeditor\Plugin as CkEditor;
 
 class Export extends Component
 {
@@ -47,14 +42,9 @@ class Export extends Component
                     'settings' => $field->settings,
                 ];
 
+                // Includes Super Table 4 fields, which extend Matrix and use entry types.
                 if ($field instanceof Matrix) {
                     $newField['settings'] = $this->processMatrix($field);
-                }
-
-                if (Plugin::isPluginInstalledAndEnabled('super-table')) {
-                    if ($field instanceof SuperTableField) {
-                        $newField['settings'] = $this->processSuperTable($field);
-                    }
                 }
 
                 if (Plugin::isPluginInstalledAndEnabled('neo')) {
@@ -121,7 +111,9 @@ class Export extends Component
                 'description' => $blockType->description,
                 'ignorePermissions' => (bool)$blockType->ignorePermissions,
                 'enabled' => (bool)$blockType->enabled,
+                'iconFilename' => $blockType->iconFilename,
                 'iconId' => $blockType->iconId,
+                'color' => $blockType->color?->value,
                 'minBlocks' => $blockType->minBlocks,
                 'maxBlocks' => (int)$blockType->maxBlocks,
                 'minSiblingBlocks' => $blockType->minSiblingBlocks,
@@ -140,58 +132,12 @@ class Export extends Component
         return $fieldSettings;
     }
 
+    /**
+     * @deprecated in 4.0.14. Super Table 4 fields extend Matrix and are exported by `processMatrix()`.
+     */
     public function processSuperTable($field): array
     {
-        $fieldSettings = $field->settings;
-
-        $blockTypes = SuperTable::$plugin->getService()->getBlockTypesByFieldId($field->id);
-
-        $blockCount = 1;
-
-        foreach ($blockTypes as $blockType) {
-            $fieldSettings['blockTypes']['new' . $blockCount] = [
-                'fields' => [],
-            ];
-
-            $fieldCount = 1;
-
-            foreach ($blockType->getCustomFields() as $blockField) {
-                // Case for nested Matrix
-                if ($blockField::class == Matrix::class) {
-                    $settings = $this->processMatrix($blockField);
-                } else {
-                    $settings = $blockField->settings;
-                }
-
-                $width = 100;
-                $fieldLayout = $blockType->getFieldLayout();
-                $fieldLayoutElements = $fieldLayout->getTabs()[0]->elements ?? [];
-
-                if ($fieldLayoutElements) {
-                    $fieldLayoutElement = ArrayHelper::firstWhere($fieldLayoutElements, 'field.uid', $blockField->uid);
-                    $width = (int)($fieldLayoutElement->width ?? 0) ?: 100;
-                }
-
-                $fieldSettings['blockTypes']['new' . $blockCount]['fields']['new' . $fieldCount] = [
-                    'name' => $blockField->name,
-                    'handle' => $blockField->handle,
-                    'required' => $blockField->required,
-                    'instructions' => $blockField->instructions,
-                    'searchable' => $blockField->searchable,
-                    'translationMethod' => $blockField->translationMethod,
-                    'translationKeyFormat' => $blockField->translationKeyFormat,
-                    'type' => $blockField::class,
-                    'typesettings' => $settings,
-                    'width' => $width,
-                ];
-
-                $fieldCount++;
-            }
-
-            $blockCount++;
-        }
-
-        return $fieldSettings;
+        return $this->processMatrix($field);
     }
 
     public function processCkEditor($field): array

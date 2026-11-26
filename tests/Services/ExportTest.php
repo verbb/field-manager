@@ -115,3 +115,10 @@ it('round-trips numeric-looking option values byte for byte', function() {
     expect($result['errors'])->toBe([])
         ->and(array_column($imported->options, 'value'))->toBe(['01', '1.50']);
 });
+
+it('exports Neo block type colours and icons', function() {
+    $neo = Fixtures::neo();
+    $blockTypes = array_values(FieldManager::$plugin->getExport()->export([$neo->id])[0]['settings']['blockTypes']);
+
+    expect($blockTypes[0])->toHaveKeys(['iconFilename', 'color']);
+});

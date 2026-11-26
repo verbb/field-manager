@@ -1,30 +1,46 @@
 # Field Manager
 
-## Cloning
-Field Manager copies field configuration so you can reuse a setup without entering every option again.
+Field Manager lists every field on your site in one place, so you can clone, export and import fields, and see which ones aren't placed in any field layout. Only admins can use it, and only where [admin changes](https://craftcms.com/docs/5.x/reference/config/general.html#allowadminchanges) are allowed.
 
 ![Field Manager's field overview and actions](../../screenshots/main.png)
 
-Cloning an individual field gives you the opportunity to set its Group, Name, Handle and all other settings related to that field type. Settings available to edit are identical to settings available when using the regular field edit screen.
+## Fields
+The Fields page lists each field with its handle and type. Click a field's name to edit it, or use **Clone** to start a new field from it.
 
-For cloning a field group, you'll be able to set the Name for this new group. All fields within this group will be duplicated.
+A field labelled **Not in any layout** isn't placed in any entry type, volume, global set or other field layout, including layouts that belong to plugins such as Neo or Vizy. Craft's own **Settings → Fields** page also shows how many layouts use each field.
 
-One thing to note for field group cloning, is that fields are required to have unique handles. Therefore, Field Manager prefixes each field's handle with the group name you provide. For example, if your new group is called `New Group`, and it contains a field called `Body Content`, the field handle will be `newGroup_bodyContent`.
+## Cloning
+Cloning copies a field's configuration so you can reuse a setup without entering every option again. Give the clone a new name and handle, review its settings, then save it. Its translation method starts the same as the original's.
 
-You may also set this yourself if you choose to, using the `Prefix` field when cloning a field group. Please note that it needs to be a valid handle (no spaces, no hyphens, underscores only).
+When you clone a Matrix field, Field Manager creates a copy of each of its entry types, named like “Text Block Copy”, with the same field layout and settings. The copies are separate entry types, so changing one doesn't change the original. Neo fields are cloned with copies of their block types and layouts.
+
+The copied field is a separate configuration. Cloning doesn't copy any content into it, or add it to the layouts that use the original. Add it to the layouts where you need it.
 
 ## Export
-You can export multiple fields, including their groups by using the checkboxes against each field or field group. The fields will be combined into a JSON document and downloaded through your browser. You can store this for later, or use the contents for your import.
+Select fields on the Fields page and choose **Export selected**. Field Manager combines them into a JSON file you can download, or copy from the screen. Keep it for later, or use it to import the fields into another project.
+
+Matrix exports include each entry type's name, handle and field layout. The fields inside those layouts are referenced, not included, so select them in the export too.
 
 ## Import
-Using the Import tab, you paste in your JSON file contents that you created through Field Managers export process. Once done so, you can choose which fields to import, which group to add them to, and their name/handle.
+On the Import tab, paste the JSON from an export. Field Manager then lists each field, so you can choose which ones to include and change their names and handles. For Matrix and Neo fields, you can also leave out or rename individual entry types and block types.
 
 ![Importing fields with Field Manager](../../screenshots/import.png)
 
-## Check a Copied Field
+Import always creates new fields; it never changes existing ones. If a handle is already in use, the import reports it and you can choose a different handle.
 
-For example, clone a Plain Text field called Intro with the handle `intro`. Name the copy Card Summary and give it the distinct handle `cardSummary`. Review its field settings, save it and add it to the destination entry type's field layout. Open an entry and enter a value in the new field to verify the result.
+Before anything is imported, the list marks fields that can't be imported, and says why:
 
-The copied field is a separate configuration object. Copying its settings does not copy existing entries' values into it or place it into every layout using the original. Check the destination layout and content separately.
+- the field's type isn't installed on this site
+- the field was exported from Craft 2
+- a Matrix or Super Table field was exported from Craft 4 or earlier, when these fields used block types
 
-To reuse configuration on another installation, export the selected field and import that JSON on the destination. Review its proposed name, handle and settings before completing the import, then add it to a layout and test it with an entry. Resolve a handle conflict during that review rather than assuming the imported field will replace an existing one.
+Fields inside Matrix entry types and Neo block types need to exist on the site already. Fields that don't are marked **Import this field first**. Import them first, then import the Matrix or Neo field. If you import it anyway, Field Manager leaves those fields out of its layouts and tells you which entry types or block types are affected.
+
+When some fields fail to import, the others are still imported, and Field Manager shows only the failed ones with their errors, so you can fix them and import them again.
+
+## Craft Features That Overlap
+Craft 5 has its own tools for some of these jobs:
+
+- **Settings → Fields** lets you search fields and shows how many field layouts use each one.
+- The `php craft fields/merge` and `php craft fields/auto-merge` commands merge fields that have identical settings, such as duplicates left by a Craft 4 upgrade.
+- Project config keeps fields in sync between environments of the same project. Field Manager's import is for bringing fields into a different project.

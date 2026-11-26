@@ -1,6 +1,6 @@
 {
     "name": "verbb/field-manager",
-    "description": "A Craft CMS plugin for cloning, auditing, importing and exporting fields and field groups.",
+    "description": "A Craft CMS plugin for cloning, auditing, importing and exporting fields.",
     "type": "craft-plugin",
     "version": "4.0.13",
     "keywords": [

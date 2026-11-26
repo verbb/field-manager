@@ -7,7 +7,7 @@ use verbb\fieldmanager\models\Settings;
 
 use Craft;
 use craft\base\FieldInterface;
-use craft\db\Query;
+use craft\fieldlayoutelements\CustomField;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Component as ComponentHelper;
 use craft\helpers\Json;
@@ -88,38 +88,28 @@ class Service extends Component
         return true;
     }
 
+    /**
+     * Returns the UIDs of fields that aren't placed in any active field layout.
+     */
     public function getUnusedFields(): array
     {
-        // All fields
-        $allFields = (new Query())
-            ->select(['uid'])
-            ->from(['{{%fields}}'])
-            ->column();
-
         $usedFields = [];
 
-        $layoutConfig = (new Query())
-            ->select(['config'])
-            ->from(['{{%fieldlayouts}}'])
-            ->where(['not', ['config' => null]])
-            ->column();
-
-        foreach ($layoutConfig as $config) {
-            $json = Json::decode($config);
-
-            foreach (($json['tabs'] ?? []) as $tab) {
-                foreach (($tab['elements'] ?? []) as $element) {
-                    $fieldUid = $element['fieldUid'] ?? null;
-
-                    if ($fieldUid) {
-                        $usedFields[] = $fieldUid;
+        // Craft's own layouts, which exclude soft-deleted ones. Layouts of any type count, so fields
+        // placed only in plugin builders such as Neo, Vizy or Hyper are never reported as unused.
+        foreach (Craft::$app->getFields()->getAllLayouts() as $layout) {
+            foreach ($layout->getTabs() as $tab) {
+                foreach ($tab->getElements() as $element) {
+                    if ($element instanceof CustomField) {
+                        $usedFields[$element->getFieldUid()] = true;
                     }
                 }
             }
         }
 
-        // Get only the unused fields
-        return array_diff($allFields, $usedFields);
+        $allFields = array_map(static fn(FieldInterface $field) => $field->uid, Craft::$app->getFields()->getAllFields(false));
+
+        return array_values(array_filter($allFields, static fn(?string $uid) => $uid && !isset($usedFields[$uid])));
     }
 
     public function processCloneMatrix(FieldInterface $originField): array

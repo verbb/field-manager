@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- The “Unused” label on the Fields page is now “Not in any layout”, and no longer counts field layouts that have been deleted.
+
 ### Fixed
 - Fixed editing a field through Field Manager resetting its translation method to “Not translatable”.
 - Fixed cloned fields losing the original field’s translation method.

@@ -76,7 +76,7 @@
                             <a href="{{ url('settings/fields/edit/' ~ field.id) }}">{{ field.name }}</a>
 
                             {% if field.uid in getUnusedFields %}
-                                <span class="unused-field">{{ 'Unused' | t('field-manager') }}</span>
+                                <span class="unused-field" title="{{ 'This field isn’t placed in any field layout.' | t('field-manager') }}">{{ 'Not in any layout' | t('field-manager') }}</span>
                             {% endif %}
                         </span>
                     {% endset %}

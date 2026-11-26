@@ -47,6 +47,7 @@ return [
   'No fields imported.' => 'No fields imported.',
   'No fields yet' => 'No fields yet',
   'No tabs' => 'No tabs',
+  'Not in any layout' => 'Not in any layout',
   'Once an entry type, volume or other field layout has a field, the audit lists it here.' => 'Once an entry type, volume or other field layout has a field, the audit lists it here.',
   'Once your site has fields, you can clone, export and import them here.' => 'Once your site has fields, you can clone, export and import them here.',
   'Orphaned Layouts' => 'Orphaned Layouts',
@@ -54,6 +55,6 @@ return [
   'Save' => 'Save',
   'Show in CP navigation' => 'Show in CP navigation',
   'The below layouts belong to {elementGroup} that no longer exist.' => 'The below layouts belong to {elementGroup} that no longer exist.',
+  'This field isn’t placed in any field layout.' => 'This field isn’t placed in any field layout.',
   'Type' => 'Type',
-  'Unused' => 'Unused',
 ];

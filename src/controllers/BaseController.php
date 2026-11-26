@@ -6,15 +6,15 @@ use verbb\fieldmanager\models\Settings;
 
 use Craft;
 use craft\base\Field;
+use craft\base\FieldInterface;
 use craft\fields\MissingField;
 use craft\fields\PlainText;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Json;
-use craft\helpers\StringHelper;
 use craft\web\Controller;
 
+use yii\web\BadRequestHttpException;
 use yii\web\Response;
-use yii\web\ServerErrorHttpException;
 
 class BaseController extends Controller
 {
@@ -68,8 +68,8 @@ class BaseController extends Controller
         $field = null;
         $missingFieldPlaceholder = null;
 
-        if ($field === null && $fieldId !== null) {
-            $field = $fieldsService->getFieldById($fieldId);
+        if ($fieldId) {
+            $field = $this->_requireField($fieldId);
 
             if ($field instanceof MissingField) {
                 $missingFieldPlaceholder = $field->getPlaceholderHtml();
@@ -125,6 +125,7 @@ class BaseController extends Controller
             'fieldTypeOptions' => $fieldTypeOptions,
             'missingFieldPlaceholder' => $missingFieldPlaceholder,
             'supportedTranslationMethods' => $supportedTranslationMethods,
+            'translationMethodOptions' => $this->_translationMethodOptions(),
             'compatibleFieldTypes' => $compatibleFieldTypes,
         ];
 
@@ -146,26 +147,25 @@ class BaseController extends Controller
         $this->requirePostRequest();
         $this->requireAcceptsJson();
 
-        $fieldId = Craft::$app->getRequest()->getRequiredBodyParam('fieldId');
+        $originField = $this->_requireField((int)$this->request->getRequiredBodyParam('fieldId'));
+        $type = $this->_requireFieldType($this->request->getRequiredBodyParam('type'));
 
-        $fieldsService = Craft::$app->getFields();
-        $type = $this->request->getRequiredBodyParam('type');
-
-        $field = $fieldsService->createField([
+        $field = Craft::$app->getFields()->createField([
             'type' => $type,
             'name' => $this->request->getBodyParam('name'),
             'handle' => $this->request->getBodyParam('handle'),
             'instructions' => $this->request->getBodyParam('instructions'),
             'searchable' => (bool)$this->request->getBodyParam('searchable', true),
-            'translationMethod' => $this->request->getBodyParam('translationMethod', Field::TRANSLATION_METHOD_NONE),
-            'translationKeyFormat' => $this->request->getBodyParam('translationKeyFormat'),
-            'settings' => $this->getFieldSettings($type),
+            // A clone keeps the original's translation settings unless the form changes them.
+            'translationMethod' => $this->request->getBodyParam('translationMethod', $originField->translationMethod),
+            'translationKeyFormat' => $this->request->getBodyParam('translationKeyFormat', $originField->translationKeyFormat),
+            'settings' => $this->_getFieldSettings($type),
         ]);
 
-        $originField = $fieldsService->getFieldById($fieldId);
-
         if (!FieldManager::$plugin->getService()->cloneField($field, $originField)) {
-            return $this->asFailure(Json::encode($field->getErrors()));
+            return $this->asFailure($this->_firstErrorMessage($field, Craft::t('field-manager', 'Couldn’t clone the field.')), [
+                'errors' => $field->getErrors(),
+            ]);
         }
 
         return $this->asSuccess(null, ['fieldId' => $field->id]);
@@ -177,22 +177,29 @@ class BaseController extends Controller
         $this->requirePostRequest();
 
         $fieldsService = Craft::$app->getFields();
-        $type = $this->request->getRequiredBodyParam('type');
+        $type = $this->_requireFieldType($this->request->getRequiredBodyParam('type'));
+        $fieldId = (int)$this->request->getBodyParam('fieldId') ?: null;
+        $existingField = $fieldId ? $this->_requireField($fieldId) : null;
 
         $field = $fieldsService->createField([
             'type' => $type,
-            'id' => (int)$this->request->getBodyParam('fieldId') ?: null,
+            'id' => $fieldId,
+            'uid' => $existingField?->uid,
             'name' => $this->request->getBodyParam('name'),
             'handle' => $this->request->getBodyParam('handle'),
+            'columnSuffix' => $existingField?->columnSuffix,
             'instructions' => $this->request->getBodyParam('instructions'),
             'searchable' => (bool)$this->request->getBodyParam('searchable', true),
-            'translationMethod' => $this->request->getBodyParam('translationMethod', Field::TRANSLATION_METHOD_NONE),
-            'translationKeyFormat' => $this->request->getBodyParam('translationKeyFormat'),
-            'settings' => $this->getFieldSettings($type),
+            // Keep the saved translation settings when the request doesn't include them.
+            'translationMethod' => $this->request->getBodyParam('translationMethod', $existingField?->translationMethod ?? Field::TRANSLATION_METHOD_NONE),
+            'translationKeyFormat' => $this->request->getBodyParam('translationKeyFormat', $existingField?->translationKeyFormat),
+            'settings' => $this->_getFieldSettings($type),
         ]);
 
         if (!$fieldsService->saveField($field)) {
-            return $this->asFailure(Json::encode($field->getErrors()));
+            return $this->asFailure($this->_firstErrorMessage($field, Craft::t('field-manager', 'Couldn’t save the field.')), [
+                'errors' => $field->getErrors(),
+            ]);
         }
 
         return $this->asSuccess();
@@ -205,7 +212,7 @@ class BaseController extends Controller
         $fields = $this->request->getParam('selectedFields');
         $download = $this->request->getParam('download');
 
-        if (count($fields) > 0) {
+        if (is_array($fields) && $fields) {
             $fieldsObj = FieldManager::$plugin->getExport()->export($fields);
 
             $json = Json::encode($fieldsObj, JSON_PRETTY_PRINT | JSON_NUMERIC_CHECK);
@@ -286,7 +293,7 @@ class BaseController extends Controller
     // Private Methods
     // =========================================================================
 
-    private function getFieldSettings(string $type): mixed
+    private function _getFieldSettings(string $type): mixed
     {
         $settings = $this->request->getBodyParam('types.' . $type);
 
@@ -303,5 +310,49 @@ class BaseController extends Controller
         }
 
         return $settings;
+    }
+
+    private function _requireField(int $fieldId): FieldInterface
+    {
+        $field = $fieldId ? Craft::$app->getFields()->getFieldById($fieldId) : null;
+
+        if (!$field) {
+            throw new BadRequestHttpException("Invalid field ID: $fieldId");
+        }
+
+        return $field;
+    }
+
+    private function _requireFieldType(mixed $type): string
+    {
+        if (!is_string($type) || !in_array($type, Craft::$app->getFields()->getAllFieldTypes(), true)) {
+            throw new BadRequestHttpException('Invalid field type.');
+        }
+
+        return $type;
+    }
+
+    private function _firstErrorMessage(FieldInterface $field, string $fallback): string
+    {
+        foreach ($field->getErrors() as $errors) {
+            foreach ((array)$errors as $error) {
+                if (is_string($error) && $error !== '') {
+                    return $error;
+                }
+            }
+        }
+
+        return $fallback;
+    }
+
+    private function _translationMethodOptions(): array
+    {
+        return [
+            Field::TRANSLATION_METHOD_NONE => Craft::t('app', 'Not translatable'),
+            Field::TRANSLATION_METHOD_SITE => Craft::t('app', 'Translate for each site'),
+            Field::TRANSLATION_METHOD_SITE_GROUP => Craft::t('app', 'Translate for each site group'),
+            Field::TRANSLATION_METHOD_LANGUAGE => Craft::t('app', 'Translate for each language'),
+            Field::TRANSLATION_METHOD_CUSTOM => Craft::t('app', 'Custom…'),
+        ];
     }
 }

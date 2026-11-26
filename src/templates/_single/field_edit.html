@@ -53,6 +53,42 @@
                     checked: field.searchable
                 }) }}
 
+                {# Without these inputs, saving through this modal reset the field to "Not translatable". #}
+                {% set fieldTranslationMethods = supportedTranslationMethods[className(field)] ?? [] %}
+                {% set fieldTranslationOptions = [] %}
+                {% for method, label in translationMethodOptions %}
+                    {% if method in fieldTranslationMethods %}
+                        {% set fieldTranslationOptions = fieldTranslationOptions|merge([{ value: method, label: label }]) %}
+                    {% endif %}
+                {% endfor %}
+
+                {% if fieldTranslationOptions|length > 1 %}
+                    {{ forms.selectField({
+                        label: "Translation Method"|t('app'),
+                        instructions: "How should this field’s values be translated?"|t('app'),
+                        id: 'translationMethod',
+                        name: 'translationMethod',
+                        options: fieldTranslationOptions,
+                        value: field.translationMethod,
+                        toggle: true,
+                        targetPrefix: 'translation-method-',
+                    }) }}
+
+                    <div id="translation-method-custom" {% if field.translationMethod != 'custom' %}class="hidden"{% endif %}>
+                        {{ forms.textField({
+                            label: "Translation Key Format"|t('app'),
+                            instructions: "Template that defines the field’s custom “translation key” format. Field values will be copied to all sites that produce the same key."|t('app'),
+                            id: 'translationKeyFormat',
+                            name: 'translationKeyFormat',
+                            class: 'code',
+                            value: field.translationKeyFormat,
+                            errors: field.getErrors('translationKeyFormat'),
+                        }) }}
+                    </div>
+                {% elseif fieldTranslationOptions|length == 1 %}
+                    <input type="hidden" name="translationMethod" value="{{ fieldTranslationOptions[0].value }}">
+                {% endif %}
+
                 {{ forms.selectField({
                     label: "Field Type"|t('app'),
                     instructions: "What type of field is this?"|t('app'),

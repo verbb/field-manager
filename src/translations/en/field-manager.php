@@ -13,6 +13,8 @@ return [
   'Configure Import' => 'Configure Import',
   'Could not export data.' => 'Could not export data.',
   'Could not parse JSON data.' => 'Could not parse JSON data.',
+  'Couldn’t clone the field.' => 'Couldn’t clone the field.',
+  'Couldn’t save the field.' => 'Couldn’t save the field.',
   'Create your first field' => 'Create your first field',
   'Data' => 'Data',
   'Delete' => 'Delete',

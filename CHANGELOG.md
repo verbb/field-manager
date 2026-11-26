@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed editing a field through Field Manager resetting its translation method to “Not translatable”.
+- Fixed cloned fields losing the original field’s translation method.
+- Fixed editing a field through Field Manager clearing its column suffix.
+- Fixed errors when Field Manager actions receive a missing field, an unknown field type or no selected fields.
+
 ## 4.0.13 - 2026-11-24
 
 ### Added

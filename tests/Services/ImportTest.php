@@ -57,6 +57,96 @@ it('skips fields the mapping marks as not imported', function() {
     expect(Craft::$app->getFields()->getFieldByHandle($newHandle))->toBeNull();
 });
 
+it('imports a Matrix field into the same install with working entry types', function() {
+    $matrix = Fixtures::matrix();
+    $newHandle = 'builderCopy' . Fixtures::suffix();
+
+    $result = ImportRunner::run(ImportRunner::exportJson([$matrix->id]), [$matrix->handle => $newHandle]);
+    $imported = Craft::$app->getFields()->getFieldByHandle($newHandle);
+
+    expect($result['errors'])->toBe([])
+        ->and($imported)->toBeInstanceOf(Matrix::class);
+
+    $sourceTypes = $matrix->getEntryTypes();
+    $importedTypes = $imported->getEntryTypes();
+
+    expect($importedTypes)->toHaveCount(2);
+
+    foreach ($importedTypes as $i => $entryType) {
+        $sourceHandles = array_map(fn($f) => $f->handle, $sourceTypes[$i]->getFieldLayout()->getCustomFields());
+        $importedHandles = array_map(fn($f) => $f->handle, $entryType->getFieldLayout()->getCustomFields());
+
+        expect($entryType->id)->not->toBe($sourceTypes[$i]->id)
+            ->and($importedHandles)->toBe($sourceHandles)
+            // A taken entry type handle gets the lowest free number instead of a random suffix.
+            ->and($entryType->handle)->toBe($sourceTypes[$i]->handle . '2');
+    }
+});
+
+it('warns when a Matrix import refers to nested fields this site does not have (FM-BUG-002, #89)', function() {
+    $matrix = Fixtures::matrix();
+    $json = ImportRunner::exportJson([$matrix->id]);
+    $matrixHandle = $matrix->handle;
+
+    // Simulate a different install: the Matrix and its nested fields don't exist there.
+    $fields = Craft::$app->getFields();
+    $nested = [];
+    foreach ($matrix->getEntryTypes() as $entryType) {
+        foreach ($entryType->getFieldLayout()->getCustomFields() as $field) {
+            $nested[$field->id] = $field;
+        }
+    }
+    $fields->deleteField($matrix);
+    foreach ($nested as $field) {
+        $fields->deleteField($field);
+    }
+    $fields->refreshFields();
+
+    $result = ImportRunner::run($json);
+    $warnings = FieldManager::$plugin->getImport()->getWarnings();
+
+    // The import still completes, but no longer looks complete: each entry type with missing fields is named.
+    // Exporting and remapping nested fields is the 4.1 import engine's job.
+    expect($result['errors'])->toBe([])
+        ->and($fields->getFieldByHandle($matrixHandle))->toBeInstanceOf(Matrix::class)
+        ->and($warnings)->toHaveCount(2)
+        ->and($warnings[0])->toContain('Text Block')->toContain('2 fields')
+        ->and($warnings[1])->toContain('Image Block');
+});
+
+it('reports nothing to warn about when every nested field exists', function() {
+    $matrix = Fixtures::matrix();
+    ImportRunner::run(ImportRunner::exportJson([$matrix->id]), [$matrix->handle => 'builderWarn' . Fixtures::suffix()]);
+
+    expect(FieldManager::$plugin->getImport()->getWarnings())->toBe([]);
+});
+
+it('leaves no entry types behind when a Matrix import fails (FM-BUG-003)', function() {
+    $matrix = Fixtures::matrix();
+    $before = count(Craft::$app->getEntries()->getAllEntryTypes());
+
+    // Importing under the existing handle clashes; the clash is found before any entry type is created.
+    $result = ImportRunner::run(ImportRunner::exportJson([$matrix->id]));
+
+    expect($result['errors'])->toHaveKey($matrix->handle)
+        ->and(count(Craft::$app->getEntries()->getAllEntryTypes()))->toBe($before);
+});
+
+it('leaves out Matrix entry types the mapping skips', function() {
+    $matrix = Fixtures::matrix();
+    $newHandle = 'builderPartial' . Fixtures::suffix();
+    $json = ImportRunner::exportJson([$matrix->id]);
+    $data = FieldManager::$plugin->getImport()->getData($json);
+    $mapping = ImportRunner::mappingFor($data, [$matrix->handle => $newHandle]);
+    $mapping[0]['settings']['entryTypes'][1]['import'] = 'noimport';
+
+    ImportRunner::run($json, mapping: $mapping);
+    $imported = Craft::$app->getFields()->getFieldByHandle($newHandle);
+
+    expect($imported->getEntryTypes())->toHaveCount(1)
+        ->and($imported->getEntryTypes()[0]->name)->toBe('Text Block');
+});
+
 it('still imports exports written before 4.0.14 with numbers in place of numeric strings', function() {
     $source = Fixtures::field(\craft\fields\Dropdown::class, ['options' => [
         ['label' => 'First', 'value' => '01', 'default' => false],
@@ -68,4 +158,60 @@ it('still imports exports written before 4.0.14 with numbers in place of numeric
 
     expect($result['errors'])->toBe([])
         ->and(Craft::$app->getFields()->getFieldByHandle($newHandle))->not->toBeNull();
+});
+
+it('reports a field whose type is not installed instead of skipping it silently (N5)', function() {
+    $handle = 'missingType' . Fixtures::suffix();
+
+    $result = ImportRunner::run([[
+        'name' => 'Missing Type', 'handle' => $handle, 'instructions' => '', 'required' => false,
+        'searchable' => false, 'type' => 'vendor\\missing\\SomeField', 'settings' => [],
+    ]]);
+
+    expect($result['errors'][$handle]['type'][0] ?? '')->toContain('isn’t installed')
+        ->and(Craft::$app->getFields()->getFieldByHandle($handle))->toBeNull();
+});
+
+it('rejects a Craft 4 Matrix export that uses block types, explaining why (FM-BUG-007)', function() {
+    $handle = 'legacyMatrix' . Fixtures::suffix();
+    $before = count(Craft::$app->getEntries()->getAllEntryTypes());
+    $payload = [[
+        'name' => 'Legacy Matrix', 'handle' => $handle, 'instructions' => '', 'required' => false,
+        'searchable' => false, 'translationMethod' => 'site', 'type' => Matrix::class,
+        'settings' => ['minBlocks' => 0, 'maxBlocks' => null, 'blockTypes' => ['new1' => [
+            'name' => 'Text', 'handle' => 'text',
+            'fields' => ['new1' => ['name' => 'Body', 'handle' => 'body', 'type' => PlainText::class, 'typesettings' => []]],
+        ]]],
+    ]];
+
+    $result = ImportRunner::run($payload);
+
+    expect($result['errors'][$handle]['type'][0] ?? '')->toContain('Craft 4 or earlier')
+        ->and(Craft::$app->getFields()->getFieldByHandle($handle))->toBeNull()
+        ->and(count(Craft::$app->getEntries()->getAllEntryTypes()))->toBe($before);
+});
+
+it('flags a Craft 4 Matrix export on the map screen before anything is imported', function() {
+    $data = FieldManager::$plugin->getImport()->getData(json_encode([[
+        'name' => 'Legacy Matrix', 'handle' => 'legacyMap', 'type' => Matrix::class,
+        'settings' => ['blockTypes' => ['new1' => ['name' => 'Text', 'handle' => 'text', 'fields' => []]]],
+    ]]));
+
+    $html = Tests\Support\CpRender::template('field-manager/import/map', ['fields' => $data, 'mapData' => FieldManager::$plugin->getImport()->getMapData($data), 'errors' => []]);
+
+    expect($html)->toContain('Craft 4 or earlier')
+        ->and($html)->not->toContain('name="fields[0][import]"');
+});
+
+it('rejects a Craft 2 export, explaining why (decision D5)', function() {
+    $handle = 'craftTwo' . Fixtures::suffix();
+
+    $result = ImportRunner::run([[
+        'name' => 'Craft Two', 'handle' => $handle, 'instructions' => '', 'required' => false,
+        'searchable' => false, 'translatable' => true, 'type' => 'PlainText',
+        'settings' => ['placeholder' => '', 'maxLength' => 50, 'multiline' => false, 'initialRows' => 4],
+    ]]);
+
+    expect($result['errors'][$handle]['type'][0] ?? '')->toContain('Craft 2')
+        ->and(Craft::$app->getFields()->getFieldByHandle($handle))->toBeNull();
 });

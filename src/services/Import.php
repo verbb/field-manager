@@ -4,10 +4,12 @@ namespace verbb\fieldmanager\services;
 use verbb\fieldmanager\FieldManager;
 
 use Craft;
+use craft\base\FieldInterface;
+use craft\fieldlayoutelements\CustomField;
+use craft\fields\Matrix;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Component as ComponentHelper;
 use craft\helpers\Json;
-use craft\helpers\StringHelper;
 use craft\models\EntryType;
 use craft\models\FieldLayout;
 
@@ -16,12 +18,31 @@ use yii\base\InvalidArgumentException;
 
 use Throwable;
 
-use craft\ckeditor\Plugin as CkEditor;
-use craft\ckeditor\Field as CkEditorField;
+use benf\neo\elements\Block as NeoBlock;
 use craft\ckeditor\CkeConfig;
+use craft\ckeditor\Plugin as CkEditor;
 
 class Import extends Component
 {
+    // Constants
+    // =========================================================================
+
+    public const TYPE_MATRIX = 'craft\fields\Matrix';
+    public const TYPE_SUPER_TABLE = 'verbb\supertable\fields\SuperTableField';
+    public const TYPE_NEO = 'benf\neo\Field';
+    public const TYPE_CKEDITOR = 'craft\ckeditor\Field';
+    public const TYPE_POSITION = 'rias\positionfieldtype\fields\Position';
+
+
+    // Properties
+    // =========================================================================
+
+    private array $_warnings = [];
+
+    // Dependents created for the field being imported, removed again if it fails to save.
+    private array $_created = [];
+
+
     // Public Methods
     // =========================================================================
 
@@ -29,123 +50,54 @@ class Import extends Component
     {
         $fieldsToImport = [];
 
+        if (!is_array($fields) || !is_array($data)) {
+            return $fieldsToImport;
+        }
+
         foreach ($fields as $key => $field) {
-            if (isset($field['import']) && $field['import'] != 'noimport') {
+            if (!is_array($field) || ($field['import'] ?? 'noimport') === 'noimport') {
+                continue;
+            }
 
-                // Get the field data from our imported JSON data
-                $fieldsToImport[$key] = $data[$key];
+            if (!isset($data[$key]) || !is_array($data[$key])) {
+                continue;
+            }
 
-                // Handle overrides
-                $fieldsToImport[$key]['name'] = $field['name'];
-                $fieldsToImport[$key]['handle'] = $field['handle'];
+            // Get the field data from our imported JSON data
+            $fieldsToImport[$key] = $data[$key];
 
-                // Handle Matrix
-                if ($data[$key]['type'] === 'craft\fields\Matrix') {
-                    $entryTypes = $field['settings']['entryTypes'] ?? [];
+            // Handle overrides
+            $fieldsToImport[$key]['name'] = $field['name'] ?? ($data[$key]['name'] ?? '');
+            $fieldsToImport[$key]['handle'] = $field['handle'] ?? ($data[$key]['handle'] ?? '');
 
-                    foreach ($entryTypes as $entryTypeKey => $entryType) {
-                        $entryTypeImport = ArrayHelper::remove($entryType, 'import');
+            $type = $data[$key]['type'] ?? null;
 
-                        // Remove the whole block if not importing
-                        if ($entryTypeImport === 'noimport') {
-                            unset($fieldsToImport[$key]['settings']['entryTypes'][$entryTypeKey]);
+            // Matrix (and Super Table 4) entry types, and Neo block types, can each be left out and renamed.
+            // They're only created later, once the field itself is known to be valid.
+            $nestedKey = match ($type) {
+                self::TYPE_MATRIX, self::TYPE_SUPER_TABLE => 'entryTypes',
+                self::TYPE_NEO => 'blockTypes',
+                default => null,
+            };
 
-                            continue;
-                        }
+            if ($nestedKey === null || !is_array($fieldsToImport[$key]['settings'][$nestedKey] ?? null)) {
+                continue;
+            }
 
-                        // Create and save the entry types first. Matrix doesn't do this in one go anymore
-                        $newEntryType = new EntryType([
-                            'name' => $entryType['name'],
-                            'handle' => $entryType['handle'],
-                        ]);
-
-                        // Generate a new handle if already taken
-                        if ($currentEntryType = Craft::$app->getEntries()->getEntryTypeByHandle($newEntryType->handle)) {
-                            $newEntryType->handle .= StringHelper::randomString(10);
-                        }
-
-                        $fieldLayoutConfig = $fieldsToImport[$key]['settings']['entryTypes'][$entryTypeKey]['fieldLayout'] ?? [];
-
-                        if (isset($fieldLayoutConfig['tabs']) && is_array($fieldLayoutConfig['tabs'])) {
-                            foreach ($fieldLayoutConfig['tabs'] as $tabKey => $tab) {
-                                $fieldLayoutConfig['tabs'][$tabKey]['uid'] = null;
-
-                                if (isset($tab['elements']) && is_array($tab['elements'])) {
-                                    foreach ($tab['elements'] as $elementKey => $fieldElement) {
-                                        $fieldLayoutConfig['tabs'][$tabKey]['elements'][$elementKey]['uid'] = null;
-                                        $fieldLayoutConfig['tabs'][$tabKey]['elements'][$elementKey]['dateAdded'] = null;
-                                    }
-                                }
-                            }
-                        }
-
-                        $fieldLayout = FieldLayout::createFromConfig($fieldLayoutConfig);
-                        $newEntryType->setFieldLayout($fieldLayout);
-
-                        if (Craft::$app->getEntries()->saveEntryType($newEntryType)) {
-                            $fieldsToImport[$key]['settings']['entryTypes'][$entryTypeKey] = $newEntryType;
-                        } else {
-                            unset($fieldsToImport[$key]['settings']['entryTypes'][$entryTypeKey]);
-
-                            continue;
-                        }
-                    }
+            foreach (($field['settings'][$nestedKey] ?? []) as $nestedIndex => $nested) {
+                if (!is_array($nested) || !isset($fieldsToImport[$key]['settings'][$nestedKey][$nestedIndex])) {
+                    continue;
                 }
 
-                // Handle Super Table
-                if ($data[$key]['type'] === 'verbb\supertable\fields\SuperTableField') {
-                    $blockTypes = $field['settings']['blockTypes'] ?? [];
+                if (ArrayHelper::remove($nested, 'import') === 'noimport') {
+                    unset($fieldsToImport[$key]['settings'][$nestedKey][$nestedIndex]);
 
-                    foreach ($blockTypes as $blockTypeKey => $blockType) {
-                        $blockTypeFields = $blockType['fields'] ?? [];
-
-                        foreach ($blockTypeFields as $blockTypeFieldKey => $blockTypeField) {
-                            $blockTypeFieldImport = ArrayHelper::remove($blockTypeField, 'import');
-
-                            // Remove the whole field if not importing
-                            if ($blockTypeFieldImport === 'noimport') {
-                                unset($fieldsToImport[$key]['settings']['blockTypes'][$blockTypeKey]['fields'][$blockTypeFieldKey]);
-
-                                continue;
-                            }
-
-                            // Update name and handles for blocktype
-                            $fieldsToImport[$key]['settings']['blockTypes'][$blockTypeKey]['fields'][$blockTypeFieldKey]['name'] = $blockTypeField['name'];
-                            $fieldsToImport[$key]['settings']['blockTypes'][$blockTypeKey]['fields'][$blockTypeFieldKey]['handle'] = $blockTypeField['handle'];
-                        }
-                    }
+                    continue;
                 }
 
-                // Handle Neo
-                if ($data[$key]['type'] === 'benf\neo\Field') {
-                    $blockTypes = $field['settings']['blockTypes'] ?? [];
-
-                    foreach ($blockTypes as $blockTypeKey => $blockType) {
-                        $blockTypeImport = ArrayHelper::remove($blockType, 'import');
-
-                        // Remove the whole block if not importing
-                        if ($blockTypeImport === 'noimport') {
-                            unset($fieldsToImport[$key]['settings']['blockTypes'][$blockTypeKey]);
-
-                            continue;
-                        }
-
-                        // Update name and handles for blocktype
-                        $fieldsToImport[$key]['settings']['blockTypes'][$blockTypeKey]['name'] = $blockType['name'] ?? '';
-                        $fieldsToImport[$key]['settings']['blockTypes'][$blockTypeKey]['handle'] = $blockType['handle'] ?? '';
-
-                        $blockTypeTabs = $blockType['fieldLayout'] ?? [];
-
-                        foreach ($blockTypeTabs as $blockTypeTabKey => $blockTypeTab) {
-                            foreach ($blockTypeTab as $blockTypeFieldKey => $blockTypeField) {
-                                $blockTypeFieldImport = ArrayHelper::remove($blockTypeField, 'import');
-
-                                // Remove the whole field if not importing
-                                if ($blockTypeFieldImport === 'noimport') {
-                                    unset($fieldsToImport[$key]['settings']['blockTypes'][$blockTypeKey]['fieldLayout'][$blockTypeTabKey][$blockTypeFieldKey]);
-                                }
-                            }
-                        }
+                foreach (['name', 'handle'] as $attribute) {
+                    if (isset($nested[$attribute])) {
+                        $fieldsToImport[$key]['settings'][$nestedKey][$nestedIndex][$attribute] = $nested[$attribute];
                     }
                 }
             }
@@ -156,96 +108,39 @@ class Import extends Component
 
     public function import(array $fields): array
     {
-        $fieldTypes = Craft::$app->getFields()->getAllFieldTypes();
+        $this->_warnings = [];
         $errors = [];
 
         foreach ($fields as $fieldInfo) {
-            // Check for older (pre Craft 2) imports, where fields weren't namespaced
-            if (!str_contains($fieldInfo['type'], '\\')) {
-                // There's lots we need to do here!
-                $this->_processCraft2Fields($fieldInfo);
+            if (!is_array($fieldInfo)) {
+                continue;
             }
 
-            if (in_array($fieldInfo['type'], $fieldTypes, false)) {
-                if ($fieldInfo['type'] == 'craft\fields\Matrix') {
-                    $fieldInfo['settings'] = $this->processMatrix($fieldInfo);
-                }
+            $handle = (string)($fieldInfo['handle'] ?? '');
 
-                if ($fieldInfo['type'] == 'verbb\supertable\fields\SuperTableField') {
-                    $fieldInfo['settings'] = $this->processSuperTable($fieldInfo);
-                }
+            if ($issue = $this->getImportIssue($fieldInfo)) {
+                $errors[$handle] = ['type' => [$issue]];
 
-                if ($fieldInfo['type'] == 'benf\neo\Field') {
-                    $fieldInfo['settings'] = $this->processNeo($fieldInfo);
-                }
+                FieldManager::error('Could not import {name} - {error}', ['name' => $fieldInfo['name'] ?? $handle, 'error' => $issue]);
 
-                if ($fieldInfo['type'] == 'rias\positionfieldtype\fields\Position') {
-                    $fieldInfo['settings'] = $this->processPosition($fieldInfo);
-                }
+                continue;
+            }
 
-                if ($fieldInfo['type'] === 'craft\ckeditor\Field') {
-                    $fieldInfo['settings'] = $this->processCkEditor($fieldInfo);
-                }
+            $this->_created = ['entryTypes' => [], 'layoutIds' => [], 'ckeConfigUids' => []];
 
-                if (is_string($fieldInfo['settings'])) {
-                    $decodedSettings = Json::decode($fieldInfo['settings']);
+            try {
+                $fieldErrors = $this->_importField($fieldInfo);
+            } catch (Throwable $e) {
+                $fieldErrors = ['type' => [$e->getMessage()]];
+            }
 
-                    if (is_array($decodedSettings)) {
-                        $fieldInfo['settings'] = $decodedSettings;
-                    }
-                }
+            if ($fieldErrors) {
+                $errors[$handle] = $fieldErrors;
+                $this->_rollBack();
 
-                if (is_array($fieldInfo['settings'])) {
-                    unset($fieldInfo['settings']['id'], $fieldInfo['settings']['uid']);
-                }
-
-                $field = Craft::$app->getFields()->createField([
-                    'name' => $fieldInfo['name'],
-                    'handle' => $fieldInfo['handle'],
-                    'instructions' => $fieldInfo['instructions'],
-                    'searchable' => $fieldInfo['searchable'],
-                    'translationMethod' => $fieldInfo['translationMethod'] ?? '',
-                    'translationKeyFormat' => $fieldInfo['translationKeyFormat'] ?? '',
-                    'required' => $fieldInfo['required'],
-                    'type' => $fieldInfo['type'],
-                    'settings' => $fieldInfo['settings'],
-                ]);
-
-                // Send off to Craft's native fieldSave service for heavy lifting.
-                if (!Craft::$app->getFields()->saveField($field)) {
-                    $fieldErrors = $field->getErrors();
-
-                    // Handle Matrix/Super Table errors
-                    if ($fieldInfo['type'] == 'craft\fields\Matrix') {
-                        $errors[$fieldInfo['handle']] = $fieldErrors;
-
-                        foreach ($field->getEntryTypes() as $entryType) {
-                            foreach ($entryType->getCustomFields() as $entryTypeField) {
-                                if ($entryTypeField->hasErrors()) {
-                                    $errors[$fieldInfo['handle']][$entryTypeField->handle] = $entryTypeField->getErrors();
-                                }
-                            }
-                        }
-                    } elseif ($fieldInfo['type'] == 'verbb\supertable\fields\SuperTableField') {
-                        foreach ($field->getBlockTypes() as $blockType) {
-                            foreach ($blockType->getCustomFields() as $blockTypeField) {
-                                if ($blockTypeField->hasErrors()) {
-                                    $errors[$fieldInfo['handle']][$blockTypeField->handle] = $blockTypeField->getErrors();
-                                }
-                            }
-                        }
-                    } else {
-                        $errors[$fieldInfo['handle']] = $fieldErrors;
-                    }
-
-                    FieldManager::error('Could not import {name} - {errors}.', [
-                        'name' => $fieldInfo['name'],
-                        'errors' => print_r($fieldErrors, true),
-                    ]);
-                }
-            } else {
-                FieldManager::error('Unsupported field "{field}".', [
-                    'field' => $fieldInfo['type'],
+                FieldManager::error('Could not import {name} - {errors}.', [
+                    'name' => $fieldInfo['name'] ?? $handle,
+                    'errors' => print_r($fieldErrors, true),
                 ]);
             }
         }
@@ -253,61 +148,131 @@ class Import extends Component
         return $errors;
     }
 
-    public function processMatrix($fieldInfo): array
+    /**
+     * Returns why an exported field can't be imported into this install, or `null` if it can be.
+     */
+    public function getImportIssue(array $fieldInfo): ?string
     {
-        $settings = $fieldInfo['settings'];
+        $type = $fieldInfo['type'] ?? null;
 
-        if (isset($settings['blockTypes'])) {
-            foreach ($settings['blockTypes'] as $i => $blockType) {
-                foreach ($blockType['fields'] as $j => $blockTypeField) {
-                    $preppedSettings['settings'] = $blockTypeField['typesettings'];
+        if (!is_string($type) || $type === '') {
+            return Craft::t('field-manager', 'This field has no type.');
+        }
 
-                    if ($blockTypeField['type'] == 'rias\positionfieldtype\fields\Position') {
-                        $settings['blockTypes'][$i]['fields'][$j]['typesettings'] = $this->processPosition($preppedSettings);
-                    }
-                }
+        // Craft 2 exports used un-namespaced types such as "PlainText".
+        if (!str_contains($type, '\\')) {
+            return Craft::t('field-manager', 'This field was exported from Craft 2. Field Manager can only import fields exported from Craft 5.');
+        }
+
+        if (!in_array($type, Craft::$app->getFields()->getAllFieldTypes(), true)) {
+            return Craft::t('field-manager', 'The “{type}” field type isn’t installed on this site.', ['type' => $type]);
+        }
+
+        // Craft 4 Matrix and Super Table fields kept their own block types; Craft 5 uses entry types.
+        if (in_array($type, [self::TYPE_MATRIX, self::TYPE_SUPER_TABLE], true)) {
+            $settings = $fieldInfo['settings'] ?? [];
+
+            if (is_array($settings) && isset($settings['blockTypes']) && !isset($settings['entryTypes'])) {
+                return Craft::t('field-manager', 'This field was exported from Craft 4 or earlier, where it used block types. Field Manager can only import Matrix and Super Table fields exported from Craft 5.');
             }
         }
 
-        return $settings;
+        return null;
     }
 
-    public function processSuperTable($fieldInfo): array
+    /**
+     * Prepares what the import screen shows for each exported field: why it can't be imported, its type's
+     * name, and the fields in each Matrix entry type or Neo block type. Nothing is instantiated from the
+     * import data, and only field types registered on this install are resolved.
+     *
+     * @return array<int|string, array{issue: ?string, typeName: string, nested: array<int|string, array>}>
+     */
+    public function getMapData(array $fields): array
     {
-        $settings = $fieldInfo['settings'];
+        $mapData = [];
 
-        if (isset($settings['blockTypes'])) {
-            foreach ($settings['blockTypes'] as $i => $blockType) {
-                foreach ($blockType['fields'] as $j => $blockTypeField) {
-                    $preppedSettings['settings'] = $blockTypeField['typesettings'];
+        foreach ($fields as $index => $field) {
+            if (!is_array($field)) {
+                continue;
+            }
 
-                    if ($blockTypeField['type'] == 'rias\positionfieldtype\fields\Position') {
-                        $settings['blockTypes'][$i]['fields'][$j]['typesettings'] = $this->processPosition($preppedSettings);
-                    }
+            $type = $field['type'] ?? null;
+            $nested = [];
+
+            $nestedKey = match ($type) {
+                self::TYPE_MATRIX, self::TYPE_SUPER_TABLE => 'entryTypes',
+                self::TYPE_NEO => 'blockTypes',
+                default => null,
+            };
+
+            if ($nestedKey && is_array($field['settings'][$nestedKey] ?? null)) {
+                foreach ($field['settings'][$nestedKey] as $typeKey => $nestedType) {
+                    $nested[$typeKey] = $this->_layoutRows(is_array($nestedType) ? ($nestedType['fieldLayout'] ?? null) : null);
                 }
             }
+
+            $mapData[$index] = [
+                'issue' => $this->getImportIssue($field),
+                'typeName' => $this->_fieldTypeName($type),
+                'nested' => $nested,
+            ];
         }
 
-        return $settings;
+        return $mapData;
+    }
+
+    /**
+     * Notes about fields that imported, but not completely, from the last `import()` call.
+     */
+    public function getWarnings(): array
+    {
+        return $this->_warnings;
+    }
+
+    /**
+     * @deprecated in 4.0.14. Craft 4 Matrix exports are no longer imported, so there's nothing to process.
+     */
+    public function processMatrix($fieldInfo): array
+    {
+        return (array)($fieldInfo['settings'] ?? []);
+    }
+
+    /**
+     * @deprecated in 4.0.14. Super Table 4 fields are imported as Matrix fields.
+     */
+    public function processSuperTable($fieldInfo): array
+    {
+        return (array)($fieldInfo['settings'] ?? []);
     }
 
     public function processNeo($fieldInfo): array
     {
-        $settings = $fieldInfo['settings'];
-        $fieldsService = Craft::$app->fields;
+        $settings = $fieldInfo['settings'] ?? [];
 
-        if (isset($settings['blockTypes'])) {
+        if (isset($settings['blockTypes']) && is_array($settings['blockTypes'])) {
             foreach ($settings['blockTypes'] as $i => $blockType) {
-                if ($blockType['fieldLayout'] === null) {
+                if (!is_array($blockType)) {
+                    unset($settings['blockTypes'][$i]);
+
                     continue;
                 }
 
-                $fieldLayout = FieldManager::$plugin->getService()->createFieldLayoutFromConfig($blockType['fieldLayout']);
+                $settings['blockTypes'][$i]['sortOrder'] ??= 0;
+
+                if (!is_array($blockType['fieldLayout'] ?? null)) {
+                    unset($settings['blockTypes'][$i]['fieldLayout']);
+
+                    continue;
+                }
+
+                $this->_warnAboutMissingFields($fieldInfo, $blockType['name'] ?? '', $blockType['fieldLayout']);
+                $fieldLayout = FieldManager::$plugin->getService()->createFieldLayoutFromConfig($this->_withoutUids($blockType['fieldLayout']), NeoBlock::class);
 
                 // Have to save it now, and apply the ID to the blockType, as Neo won't save it for us
                 // due to it relying on building the field layout with `assembleLayoutFromPost` which is impossible
                 // for us to use in this circumstance.
                 Craft::$app->getFields()->saveLayout($fieldLayout);
+                $this->_created['layoutIds'][] = $fieldLayout->id;
 
                 // Remove the field layout config and apply the ID
                 unset($settings['blockTypes'][$i]['fieldLayout']);
@@ -335,11 +300,15 @@ class Import extends Component
 
     public function processCkEditor($fieldInfo): array
     {
-        $settings = $fieldInfo['settings'];
+        $settings = $fieldInfo['settings'] ?? [];
+        $ckeConfigData = $settings['ckeConfig'] ?? null;
+
+        if ($ckeConfigData === null) {
+            return $settings;
+        }
 
         // Get or create the config from its UID
-        $ckeConfigData = $settings['ckeConfig'] ?? null;
-        $ckeConfigUid = $settings['ckeConfig']['uid'] ?? null;
+        $ckeConfigUid = is_array($ckeConfigData) ? ($ckeConfigData['uid'] ?? null) : null;
 
         if ($ckeConfigUid) {
             try {
@@ -349,11 +318,12 @@ class Import extends Component
             }
 
             if (!$ckeConfig) {
-                $ckeConfig = new CkeConfig($ckeConfigData);
+                $ckeConfig = new CkeConfig(ComponentHelper::cleanseConfig($ckeConfigData));
 
                 CkEditor::getInstance()->getCkeConfigs()->save($ckeConfig);
 
                 $ckeConfigUid = $ckeConfig->uid;
+                $this->_created['ckeConfigUids'][] = $ckeConfigUid;
             }
 
             $settings['ckeConfig'] = $ckeConfigUid;
@@ -387,67 +357,282 @@ class Import extends Component
         return array_values(ComponentHelper::cleanseConfig($data));
     }
 
-    private function _processCraft2Fields(&$fieldInfo): array
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Imports one field, creating what it depends on only after its own name and handle validate.
+     *
+     * @return array The field's errors, empty on success.
+     */
+    private function _importField(array $fieldInfo): array
     {
-        // There are (likely) a bunch of cases to deal with for Craft 2 - Craft 3 fields. Add them here...
-        // If we don't convert them to the new counterparts, we'll get critical CP errors
+        $fieldsService = Craft::$app->getFields();
+        $type = $fieldInfo['type'];
+        $settings = $fieldInfo['settings'] ?? [];
 
-        if (isset($fieldInfo['settings']['targetLocale'])) {
-            unset($fieldInfo['settings']['targetLocale']);
+        if (is_string($settings)) {
+            $decodedSettings = Json::decode($settings);
+            $settings = is_array($decodedSettings) ? $decodedSettings : [];
         }
 
-        if (isset($fieldInfo['typesettings']['targetLocale'])) {
-            unset($fieldInfo['typesettings']['targetLocale']);
+        if (!is_array($settings)) {
+            $settings = [];
         }
 
+        unset($settings['id'], $settings['uid']);
+        $fieldInfo['settings'] = $settings;
 
-        if (isset($fieldInfo['settings']['maxLength'])) {
-            $fieldInfo['settings']['charLimit'] = $fieldInfo['settings']['maxLength'];
-            unset($fieldInfo['settings']['maxLength']);
+        if ($type === self::TYPE_POSITION) {
+            $settings = $this->processPosition($fieldInfo);
         }
 
-        if (isset($fieldInfo['typesettings']['maxLength'])) {
-            $fieldInfo['typesettings']['charLimit'] = $fieldInfo['typesettings']['maxLength'];
-            unset($fieldInfo['typesettings']['maxLength']);
+        if ($type === self::TYPE_CKEDITOR) {
+            $settings = $this->processCkEditor($fieldInfo);
         }
 
+        $fieldConfig = [
+            'name' => $fieldInfo['name'] ?? '',
+            'handle' => $fieldInfo['handle'] ?? '',
+            'instructions' => $fieldInfo['instructions'] ?? '',
+            'searchable' => (bool)($fieldInfo['searchable'] ?? true),
+            'translationMethod' => $fieldInfo['translationMethod'] ?? '',
+            'translationKeyFormat' => $fieldInfo['translationKeyFormat'] ?? '',
+            'type' => $type,
+        ];
 
-        if ($fieldInfo['type'] == 'Categories') {
-            if (isset($fieldInfo['settings']['limit'])) {
-                $fieldInfo['settings']['branchLimit'] = $fieldInfo['settings']['limit'];
-                unset($fieldInfo['settings']['limit']);
+        // Check the field's own name and handle before creating anything it depends on.
+        $probe = $fieldsService->createField($fieldConfig);
+
+        if (!FieldManager::$plugin->getService()->validateNameAndHandle($probe)) {
+            return $probe->getErrors();
+        }
+
+        // Matrix entry types and Neo layouts are created now, so they only exist for a field that can be saved.
+        if (in_array($type, [self::TYPE_MATRIX, self::TYPE_SUPER_TABLE], true)) {
+            $entryTypes = $settings['entryTypes'] ?? [];
+            $settings['entryTypes'] = $this->_createEntryTypes($fieldInfo, is_array($entryTypes) ? $entryTypes : []);
+        }
+
+        if ($type === self::TYPE_NEO) {
+            $settings = $this->processNeo(['settings' => $settings] + $fieldInfo);
+        }
+
+        $field = $fieldsService->createField($fieldConfig + ['settings' => $settings]);
+
+        // Send off to Craft's native fieldSave service for heavy lifting.
+        if ($fieldsService->saveField($field)) {
+            return [];
+        }
+
+        return $this->_collectErrors($field);
+    }
+
+    /**
+     * @return array Usage configs for `Matrix::setEntryTypes()`.
+     */
+    private function _createEntryTypes(array $fieldInfo, array $entryTypes): array
+    {
+        $usages = [];
+        $service = FieldManager::$plugin->getService();
+
+        foreach ($entryTypes as $entryTypeInfo) {
+            if (!is_array($entryTypeInfo)) {
+                continue;
             }
 
-            if (isset($fieldInfo['typesettings']['limit'])) {
-                $fieldInfo['typesettings']['branchLimit'] = $fieldInfo['typesettings']['limit'];
-                unset($fieldInfo['typesettings']['limit']);
+            $fieldLayoutConfig = is_array($entryTypeInfo['fieldLayout'] ?? null) ? $entryTypeInfo['fieldLayout'] : [];
+            $this->_warnAboutMissingFields($fieldInfo, $entryTypeInfo['name'] ?? '', $fieldLayoutConfig);
+
+            $entryType = new EntryType([
+                'name' => $entryTypeInfo['name'] ?? '',
+                // A handle that's already taken gets the lowest free number, e.g. "textBlock2".
+                'handle' => $service->getAvailableEntryTypeHandle((string)($entryTypeInfo['handle'] ?? '')),
+            ]);
+
+            $entryType->setFieldLayout(FieldLayout::createFromConfig($this->_withoutUids($fieldLayoutConfig)));
+
+            if (!Craft::$app->getEntries()->saveEntryType($entryType)) {
+                throw new InvalidArgumentException(Craft::t('field-manager', 'Couldn’t create the “{name}” entry type: {error}', [
+                    'name' => $entryType->name,
+                    'error' => implode(' ', $entryType->getFirstErrors()),
+                ]));
             }
+
+            $this->_created['entryTypes'][] = $entryType;
+            $usages[] = ['id' => $entryType->id];
         }
 
-        // Matrix needs to loop through each blocktype's field to update the type
-        // Do some tricky recursive goodness to deal with all the fields in each block
-        if ($fieldInfo['type'] == 'Matrix') {
-            foreach ($fieldInfo['settings']['blockTypes'] as $blockHandle => $blockType) {
-                foreach ($blockType['fields'] as $key => $field) {
-                    $fieldInfo['settings']['blockTypes'][$blockHandle]['fields'][$key] = $this->_processCraft2Fields($field);
+        return $usages;
+    }
+
+    private function _collectErrors(FieldInterface $field): array
+    {
+        $errors = $field->getErrors();
+
+        if ($field instanceof Matrix) {
+            foreach ($field->getEntryTypes() as $entryType) {
+                foreach ($entryType->getCustomFields() as $entryTypeField) {
+                    if ($entryTypeField->hasErrors()) {
+                        $errors[$entryTypeField->handle] = $entryTypeField->getErrors();
+                    }
                 }
             }
+        }
 
-            if (isset($fieldInfo['translatable']) && $fieldInfo['translatable']) {
-                $fieldInfo['settings']['localizeBlocks'] = 1;
-                unset($fieldInfo['translatable']);
+        return $errors;
+    }
+
+    /**
+     * Records a warning when a nested layout refers to fields this install doesn't have. Craft leaves
+     * those fields out of the layout, so the import would otherwise look complete when it isn't.
+     */
+    private function _warnAboutMissingFields(array $fieldInfo, string $layoutName, array $layoutConfig): void
+    {
+        $missing = 0;
+
+        foreach (($layoutConfig['tabs'] ?? []) as $tab) {
+            foreach ((is_array($tab) ? ($tab['elements'] ?? []) : []) as $element) {
+                $fieldUid = is_array($element) ? ($element['fieldUid'] ?? null) : null;
+
+                if (is_string($fieldUid) && !Craft::$app->getFields()->getFieldByUid($fieldUid)) {
+                    $missing++;
+                }
             }
         }
 
-        // Use the namespaced format for the type, which is Craft 3
-        $fieldInfo['type'] = 'craft\\fields\\' . $fieldInfo['type'];
+        if ($missing) {
+            $this->_warnings[] = Craft::t('field-manager', '{field}: {count, plural, =1{# field} other{# fields}} in “{layout}” aren’t on this site, so they were left out of its layout. Import those fields first, then import this one again.', [
+                'field' => $fieldInfo['name'] ?? ($fieldInfo['handle'] ?? ''),
+                'count' => $missing,
+                'layout' => $layoutName,
+            ]);
+        }
+    }
 
-        // If the field is translatable, we set the Translation Method to each language
-        if (isset($fieldInfo['translatable']) && $fieldInfo['translatable']) {
-            $fieldInfo['translationMethod'] = 'language';
-            unset($fieldInfo['translatable']);
+    /**
+     * Clears tab and element UIDs so an imported layout never claims the exporting site's UIDs.
+     */
+    private function _withoutUids(array $layoutConfig): array
+    {
+        $layoutConfig = ComponentHelper::cleanseConfig($layoutConfig);
+
+        if (isset($layoutConfig['tabs']) && is_array($layoutConfig['tabs'])) {
+            foreach ($layoutConfig['tabs'] as $tabKey => $tab) {
+                if (!is_array($tab)) {
+                    unset($layoutConfig['tabs'][$tabKey]);
+
+                    continue;
+                }
+
+                $layoutConfig['tabs'][$tabKey]['uid'] = null;
+
+                foreach ((is_array($tab['elements'] ?? null) ? $tab['elements'] : []) as $elementKey => $element) {
+                    if (is_array($element)) {
+                        $layoutConfig['tabs'][$tabKey]['elements'][$elementKey]['uid'] = null;
+                        $layoutConfig['tabs'][$tabKey]['elements'][$elementKey]['dateAdded'] = null;
+                    }
+                }
+            }
         }
 
-        return $fieldInfo;
+        unset($layoutConfig['id'], $layoutConfig['uid']);
+
+        return $layoutConfig;
+    }
+
+    /**
+     * Removes what was created for a field that then failed to save.
+     */
+    private function _rollBack(): void
+    {
+        FieldManager::$plugin->getService()->deleteEntryTypes($this->_created['entryTypes'] ?? []);
+
+        foreach (($this->_created['layoutIds'] ?? []) as $layoutId) {
+            try {
+                Craft::$app->getFields()->deleteLayoutById($layoutId);
+            } catch (Throwable $e) {
+                FieldManager::error('Could not remove field layout {id} after a failed import - {error}.', ['id' => $layoutId, 'error' => $e->getMessage()]);
+            }
+        }
+
+        foreach (($this->_created['ckeConfigUids'] ?? []) as $uid) {
+            try {
+                CkEditor::getInstance()->getCkeConfigs()->delete($uid);
+            } catch (Throwable $e) {
+                FieldManager::error('Could not remove CKEditor config {uid} after a failed import - {error}.', ['uid' => $uid, 'error' => $e->getMessage()]);
+            }
+        }
+
+        $this->_created = [];
+    }
+
+    private function _fieldTypeName(mixed $type): string
+    {
+        if (!is_string($type) || $type === '') {
+            return '';
+        }
+
+        if (in_array($type, Craft::$app->getFields()->getAllFieldTypes(), true)) {
+            return $type::displayName();
+        }
+
+        return $this->_shortClassName($type);
+    }
+
+    /**
+     * Lists the elements of an exported field layout config without instantiating anything from it.
+     */
+    private function _layoutRows(mixed $config): array
+    {
+        $rows = [];
+
+        if (!is_array($config)) {
+            return $rows;
+        }
+
+        $fields = Craft::$app->getFields();
+
+        foreach (($config['tabs'] ?? []) as $tab) {
+            foreach ((is_array($tab) ? ($tab['elements'] ?? []) : []) as $element) {
+                if (!is_array($element)) {
+                    continue;
+                }
+
+                $elementType = is_string($element['type'] ?? null) ? $element['type'] : '';
+
+                if ($elementType === CustomField::class) {
+                    $field = is_string($element['fieldUid'] ?? null) ? $fields->getFieldByUid($element['fieldUid']) : null;
+
+                    $rows[] = [
+                        'name' => $field ? (($element['label'] ?? null) ?: $field->name) : Craft::t('field-manager', 'Field not on this site'),
+                        'handle' => $field ? (($element['handle'] ?? null) ?: $field->handle) : '',
+                        'type' => $field ? $field::displayName() : '',
+                        'missing' => !$field,
+                    ];
+
+                    continue;
+                }
+
+                $label = $this->_shortClassName($elementType);
+
+                $rows[] = [
+                    'name' => is_string($element['label'] ?? null) && $element['label'] !== '' ? $element['label'] : $label,
+                    'handle' => '',
+                    'type' => $label,
+                    'missing' => false,
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    private function _shortClassName(string $class): string
+    {
+        $parts = explode('\\', $class);
+
+        return (string)array_pop($parts);
     }
 }

@@ -244,6 +244,7 @@ class BaseController extends Controller
         if ($data) {
             return $this->renderTemplate('field-manager/import/map', [
                 'fields' => $data,
+                'mapData' => FieldManager::$plugin->getImport()->getMapData($data),
                 'errors' => [],
             ]);
         }
@@ -257,10 +258,14 @@ class BaseController extends Controller
     {
         $this->requirePostRequest();
 
-        /** @var array $fields */
-        $fields = Craft::$app->getRequest()->getBodyParam('fields', '');
+        $import = FieldManager::$plugin->getImport();
+        $fields = Craft::$app->getRequest()->getBodyParam('fields', []);
         $json = Craft::$app->getRequest()->getBodyParam('data', '{}');
-        $data = FieldManager::$plugin->getImport()->getData($json);
+        $data = $import->getData($json);
+
+        if (!is_array($fields)) {
+            throw new BadRequestHttpException('Invalid field mapping.');
+        }
 
         if ($data === false) {
             Craft::$app->getSession()->setError(Craft::t('field-manager', 'Could not parse JSON data.'));
@@ -268,29 +273,44 @@ class BaseController extends Controller
             return null;
         }
 
-        $fieldsToImport = FieldManager::$plugin->getImport()->prepFieldsForImport($fields, $data);
+        $fieldsToImport = $import->prepFieldsForImport($fields, $data);
 
-        if ($fieldsToImport) {
-            $importErrors = FieldManager::$plugin->getImport()->import($fieldsToImport);
+        if (!$fieldsToImport) {
+            Craft::$app->getSession()->setNotice(Craft::t('field-manager', 'No fields imported.'));
 
-            if (!$importErrors) {
-                Craft::$app->getSession()->setSuccess(Craft::t('field-manager', 'Imported successfully.'));
-
-                return null;
-            } else {
-                Craft::$app->getSession()->setError(Craft::t('field-manager', 'Error importing fields.'));
-
-                return $this->renderTemplate('field-manager/import/map', [
-                    'fields' => $fieldsToImport,
-                    'errors' => $importErrors,
-                ]);
-            }
+            return null;
         }
 
-        Craft::$app->getSession()->setNotice(Craft::t('field-manager', 'No fields imported.'));
+        $importErrors = $import->import($fieldsToImport);
+        $warnings = $import->getWarnings();
 
-        return null;
+        if ($warnings) {
+            Craft::$app->getSession()->setNotice(implode(' ', $warnings));
+        }
+
+        if (!$importErrors) {
+            Craft::$app->getSession()->setSuccess(Craft::t('field-manager', 'Imported {count, plural, =1{# field} other{# fields}}.', [
+                'count' => count($fieldsToImport),
+            ]));
+
+            return null;
+        }
+
+        // Only the fields that failed are shown again, so importing again doesn't repeat the ones that worked.
+        $failedFields = array_filter($fieldsToImport, static fn($field) => isset($importErrors[$field['handle'] ?? '']));
+
+        Craft::$app->getSession()->setError(Craft::t('field-manager', 'Imported {imported} of {total} fields. Fix the fields below and import them again.', [
+            'imported' => count($fieldsToImport) - count($failedFields),
+            'total' => count($fieldsToImport),
+        ]));
+
+        return $this->renderTemplate('field-manager/import/map', [
+            'fields' => $failedFields,
+            'mapData' => $import->getMapData($failedFields),
+            'errors' => $importErrors,
+        ]);
     }
+
 
     // Private Methods
     // =========================================================================

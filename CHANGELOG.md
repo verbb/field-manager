@@ -3,8 +3,13 @@
 ## Unreleased
 
 ### Changed
+- Imports now explain why a field couldn’t be imported, and show only the fields that failed, so you can fix them and import them again without repeating the ones that worked.
+- Imports now warn when a Matrix or Neo field’s layouts use fields that aren’t on the site, rather than reporting success. ([#89](https://github.com/verbb/field-manager/issues/89))
+- Imports now refuse fields exported from Craft 2, and Matrix or Super Table fields exported from Craft 4 or earlier, with an explanation, instead of failing part-way through.
+- The import screen now lists the fields in each Matrix entry type and Neo block type, marking any that aren’t on the site, in place of the per-field “Don’t Import” options that had no effect.
 - Exports now keep numeric-looking values, such as dropdown option values like “01” or “1.50”, as text.
 - Cloning a Matrix field now names the copied entry types “{name} Copy” with a matching handle, and carries over their settings such as title, slug and status options, description, icon and colour.
+- Imported entry types whose handle is already taken now get the next free number, such as `textBlock2`, instead of a random suffix.
 - The “Unused” label on the Fields page is now “Not in any layout”, and no longer counts field layouts that have been deleted.
 
 ### Fixed
@@ -14,7 +19,15 @@
 - Fixed an error when cloning a Neo field.
 - Fixed cloned Neo block types sharing field layout elements with the original field.
 - Fixed Neo block type colours and icons being left out of clones and exports.
+- Fixed an error when importing a Neo block type without a sort order.
+- Fixed errors when exporting, cloning or importing Super Table fields.
+- Fixed failed Matrix and Neo clones and imports leaving entry types, field layouts or CKEditor configs behind.
+- Fixed fields whose type isn’t installed being skipped without a message during import.
 - Fixed errors when Field Manager actions receive a missing field, an unknown field type or no selected fields.
+
+### Deprecated
+- Deprecated `Service::processCloneSuperTable()`, `Export::processSuperTable()`, `Import::processMatrix()` and `Import::processSuperTable()`. Super Table fields are now handled as Matrix fields.
+- Deprecated `craft.fieldManager.createFieldLayoutFromConfig()`.
 
 ## 4.0.13 - 2026-11-24
 

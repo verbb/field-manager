@@ -38,46 +38,45 @@
     </thead>
     <tbody>
         {% for index, field in fields %}
+            {% set mapRow = mapData[index] ?? {} %}
+            {% set importIssue = mapRow.issue ?? null %}
+            {% set fieldErrors = errors[field.handle ?? ''] ?? null %}
+
             {% namespace 'fields[' ~ index ~ ']' %}
                 <tr data-row-id="{{ index }}">
                     <td class="textarea icon-arrow">
                         {{ forms.textField({
                             id: 'name',
                             name: 'name',
-                            value: field.name,
+                            value: field.name ?? '',
                         }) }}
                     </td>
 
-                    <td class="textarea {% if errors[field.handle] is defined %}has-error{% endif %}">
+                    <td class="textarea {% if fieldErrors %}has-error{% endif %}">
                         {{ forms.textField({
                             id: 'handle',
                             name: 'handle',
                             class: 'code',
-                            value: field.handle,
+                            value: field.handle ?? '',
                         }) }}
 
-                        {% if errors[field.handle] is defined %}
-                            <span class="errors">
-                                {% if errors[field.handle] is iterable %}
-                                    <code>{{ errors[field.handle] | json_encode }}</code>
-                                {% else %}
-                                    {{ errors[field.handle].getFirstError('handle') }}
-                                {% endif %}
-                            </span>
+                        {% if fieldErrors %}
+                            {{ fieldManagerMacros.errorList(fieldErrors) }}
                         {% endif %}
                     </td>
 
-                    {% if field.type and field.type != 'craft\\fields\\MissingField' %}
-                        <td>{{ displayName(field.type) }}</td>
+                    {% if importIssue %}
+                        <td><span class="error">{{ mapRow.typeName ?? '' }}</span></td>
+                        <td class="thin"></td>
+                    {% else %}
+                        <td>{{ mapRow.typeName ?? '' }}</td>
 
                         {% set hasNestedFields = '' %}
 
-                        {% if field.type == 'craft\\fields\\Matrix' %}
+                        {% if field.type in ['craft\\fields\\Matrix', 'verbb\\supertable\\fields\\SuperTableField'] %}
                             {% set hasNestedFields = 'select-type-matrix' %}
                         {% elseif field.type == 'benf\\neo\\Field' %}
                             {% set hasNestedFields = 'select-type-neo' %}
-                        {% elseif field.type == 'verbb\\supertable\\fields\\SuperTableField' %}
-                            {% set hasNestedFields = 'select-type-super-table' %}
                         {% endif %}
 
                         <td class="thin">
@@ -86,26 +85,20 @@
                                 class: 'importSelect ' ~ hasNestedFields,
                                 name: 'import',
                                 options: importOptions,
+                                value: fieldErrors ? 'include' : null,
                             }) }}
                         </td>
-                    {% else %}
-                        <td><span class="error">{{ field.type }}</span></td>
-                        <td class="thin"></td>
                     {% endif %}
                 </tr>
 
-                {% if field.type == 'craft\\fields\\Matrix' %}
-
-                    {{ fieldManagerMacros.matrixField(index, field) }}
-
+                {% if importIssue %}
+                    <tr data-row-id="{{ index }}" class="row-import-issue">
+                        <td colspan="4"><p class="error">{{ importIssue }}</p></td>
+                    </tr>
+                {% elseif field.type in ['craft\\fields\\Matrix', 'verbb\\supertable\\fields\\SuperTableField'] %}
+                    {{ fieldManagerMacros.nestedTypes(index, field.settings.entryTypes ?? [], 'entryTypes', 'Entry Type' | t('field-manager'), mapRow.nested ?? {}) }}
                 {% elseif field.type == 'benf\\neo\\Field' %}
-
-                    {{ fieldManagerMacros.neoField(index, field) }}
-
-                {% elseif field.type == 'verbb\\supertable\\fields\\SuperTableField' %}
-
-                    {{ fieldManagerMacros.superTableField(index, field) }}
-
+                    {{ fieldManagerMacros.nestedTypes(index, field.settings.blockTypes ?? [], 'blockTypes', 'Blocktype' | t('field-manager'), mapRow.nested ?? {}) }}
                 {% endif %}
             {% endnamespace %}
         {% endfor %}
@@ -118,7 +111,24 @@
 
 {% endblock %}
 
-{% macro superTableField(index, field) %}
+{% macro errorList(fieldErrors) %}
+    <ul class="errors">
+        {% for attribute, messages in fieldErrors %}
+            {% for message in (messages is iterable ? messages : [messages]) %}
+                {% if message is iterable %}
+                    {% for nested in message %}
+                        <li>{{ attribute }}: {{ nested is iterable ? nested | json_encode : nested }}</li>
+                    {% endfor %}
+                {% else %}
+                    <li>{{ message }}</li>
+                {% endif %}
+            {% endfor %}
+        {% endfor %}
+    </ul>
+{% endmacro %}
+
+{# Matrix entry types and Neo block types can each be left out or renamed. The fields in their layouts are listed so you can see what each one needs; fields that aren't on this site can't be included. #}
+{% macro nestedTypes(index, types, settingsKey, typeLabel, nestedRows) %}
     {% import '_includes/forms' as forms %}
     {% import _self as fieldManagerMacros %}
 
@@ -127,249 +137,60 @@
         { label: 'Include' | t('field-manager'), value: 'include' },
     ] %}
 
-    {% for blockType in field.settings.blockTypes %}
-        {% set blockIndex = loop.index %}
+    {% for typeKey, nestedType in types %}
+        <tr data-row-id="{{ index }}" data-blocktype-id="{{ typeKey }}" class="row-blocktype">
+            <td class="textarea icon-arrow">
+                {{ forms.textField({
+                    id: 'name',
+                    name: 'settings[' ~ settingsKey ~ '][' ~ typeKey ~ '][name]',
+                    value: nestedType.name ?? '',
+                }) }}
+            </td>
 
-        {% for blockTypeField in blockType.fields %}
-            {% namespace 'settings[blockTypes][new' ~ blockIndex ~ '][fields][new' ~ loop.index ~ ']' %}
-                {{ fieldManagerMacros.nestedField(blockTypeField, index) }}
-            {% endnamespace %}
+            <td class="textarea">
+                {{ forms.textField({
+                    id: 'handle',
+                    name: 'settings[' ~ settingsKey ~ '][' ~ typeKey ~ '][handle]',
+                    class: 'code',
+                    value: nestedType.handle ?? '',
+                }) }}
+            </td>
+
+            <td>{{ typeLabel }}</td>
+
+            <td class="thin">
+                {{ forms.selectField({
+                    id: 'import',
+                    class: 'importSelect importSelectNested select-blocktype',
+                    name: 'settings[' ~ settingsKey ~ '][' ~ typeKey ~ '][import]',
+                    options: options,
+                    value: 'include',
+                }) }}
+            </td>
+        </tr>
+
+        {% for row in nestedRows[typeKey] ?? [] %}
+            {{ fieldManagerMacros.layoutRow(row, index, typeKey) }}
         {% endfor %}
     {% endfor %}
 {% endmacro %}
 
-{% macro matrixField(index, field) %}
-    {% import '_includes/forms' as forms %}
-    {% import _self as fieldManagerMacros %}
-
-    {% set options = [
-        { label: 'Don‘t Import' | t('field-manager'), value: 'noimport' },
-        { label: 'Include' | t('field-manager'), value: 'include' },
-    ] %}
-
-    {% for entryTypeId, entryType in field.settings.entryTypes %}
-        {% set entryIndex = loop.index0 %}
-
-        <tr data-row-id="{{ index }}" data-blocktype-id="{{ entryTypeId }}" class="row-blocktype">
-            <td class="textarea icon-arrow">
-                {{ forms.textField({
-                    id: 'name',
-                    name: 'settings[entryTypes][' ~ entryIndex ~ '][name]',
-                    value: entryType.name,
-                }) }}
-            </td>
-
-            <td class="textarea">
-                {{ forms.textField({
-                    id: 'handle',
-                    name: 'settings[entryTypes][' ~ entryIndex ~ '][handle]',
-                    class: 'code',
-                    value: entryType.handle,
-                }) }}
-            </td>
-
-            <td>{{ 'Entry Type' | t('field-manager') }}</td>
-
-            <td class="thin">
-                {{ forms.selectField({
-                    id: 'import',
-                    class: 'importSelect importSelectNested select-blocktype',
-                    name: 'settings[entryTypes][' ~ entryIndex ~ '][import]',
-                    options: options,
-                }) }}
-            </td>
-        </tr>
-
-        {% if entryType.fieldLayout is not null %}
-            {% set fieldLayout = craft.fieldManager.createFieldLayoutFromConfig(entryType.fieldLayout) %}
-
-            {% for entryTypeTabIndex, entryTypeFieldTab in fieldLayout.getTabs() %}
-                {% for fieldLayoutElementIndex, fieldLayoutElement in entryTypeFieldTab.elements %}
-                    {% namespace 'settings[entryTypes][' ~ entryIndex ~ '][fieldLayout][' ~ entryTypeTabIndex ~ '][' ~ fieldLayoutElementIndex ~ ']' %}
-                        {{ fieldManagerMacros.nestedFieldLayoutElement(fieldLayoutElement, index, entryTypeId, true) }}
-                    {% endnamespace %}
-                {% endfor %}
-            {% endfor %}
-        {% endif %}
-    {% endfor %}
-{% endmacro %}
-
-{% macro neoField(index, field) %}
-    {% import '_includes/forms' as forms %}
-    {% import _self as fieldManagerMacros %}
-
-    {% set options = [
-        { label: 'Don‘t Import' | t('field-manager'), value: 'noimport' },
-        { label: 'Include' | t('field-manager'), value: 'include' },
-    ] %}
-
-    {% for blockTypeId, blockType in field.settings.blockTypes %}
-        {% set blockIndex = loop.index %}
-
-        <tr data-row-id="{{ index }}" data-blocktype-id="{{ blockTypeId }}" class="row-blocktype">
-            <td class="textarea icon-arrow">
-                {{ forms.textField({
-                    id: 'name',
-                    name: 'settings[blockTypes][new' ~ blockIndex ~ '][name]',
-                    value: blockType.name,
-                }) }}
-            </td>
-
-            <td class="textarea">
-                {{ forms.textField({
-                    id: 'handle',
-                    name: 'settings[blockTypes][new' ~ blockIndex ~ '][handle]',
-                    class: 'code',
-                    value: blockType.handle,
-                }) }}
-            </td>
-
-            <td>{{ 'Blocktype' | t('field-manager') }}</td>
-
-            <td class="thin">
-                {{ forms.selectField({
-                    id: 'import',
-                    class: 'importSelect importSelectNested select-blocktype',
-                    name: 'settings[blockTypes][new' ~ blockIndex ~ '][import]',
-                    options: options,
-                }) }}
-            </td>
-        </tr>
-
-        {% if blockType.fieldLayout is not null %}
-            {% set fieldLayout = craft.fieldManager.createFieldLayoutFromConfig(blockType.fieldLayout) %}
-
-            {% for blockTypeTabIndex, blockTypeFieldTab in fieldLayout.getTabs() %}
-                {% for fieldLayoutElementIndex, fieldLayoutElement in blockTypeFieldTab.elements %}
-                    {% namespace 'settings[blockTypes][new' ~ blockIndex ~ '][fieldLayout][' ~ blockTypeTabIndex ~ '][' ~ fieldLayoutElementIndex ~ ']' %}
-                        {{ fieldManagerMacros.nestedFieldLayoutElement(fieldLayoutElement, index, blockTypeId, true) }}
-                    {% endnamespace %}
-                {% endfor %}
-            {% endfor %}
-        {% endif %}
-    {% endfor %}
-{% endmacro %}
-
-{% macro nestedField(field, index, blockTypeId = '', readonly = false) %}
-    {% import '_includes/forms' as forms %}
-    {% import _self as fieldManagerMacros %}
-
-    {% set options = [
-        { label: 'Don‘t Import' | t('field-manager'), value: 'noimport' },
-        { label: 'Include' | t('field-manager'), value: 'include' },
-    ] %}
-
-    <tr data-row-id="{{ index }}" {% if blockTypeId %}data-blocktype-id="{{ blockTypeId }}"{% endif %} class="row-blocktype-field">
+{% macro layoutRow(row, index, blockTypeId) %}
+    <tr data-row-id="{{ index }}" data-blocktype-id="{{ blockTypeId }}" class="row-blocktype-field">
         <td class="textarea icon-arrow">
-            {{ forms.textField({
-                id: 'name',
-                name: 'name',
-                value: field.name,
-                readonly: readonly,
-            }) }}
+            <input type="text" class="text fullwidth" value="{{ row.name }}" readonly>
         </td>
 
         <td class="textarea">
-            {{ forms.textField({
-                id: 'handle',
-                name: 'handle',
-                class: 'code',
-                value: field.handle,
-                readonly: readonly,
-            }) }}
+            {% if row.handle %}
+                <input type="text" class="text fullwidth code" value="{{ row.handle }}" readonly>
+            {% endif %}
         </td>
 
-        {% if field.type and field.type != 'craft\\fields\\MissingField' %}
-            <td>{{ displayName(field.type) }}</td>
-
-            <td class="thin">
-                {{ forms.selectField({
-                    id: 'import',
-                    class: 'importSelect importSelectNested',
-                    name: 'import',
-                    options: options,
-                }) }}
-            </td>
+        {% if row.missing %}
+            <td colspan="2"><span class="error">{{ 'Import this field first' | t('field-manager') }}</span></td>
         {% else %}
-            <td><span class="error">{{ field.type }}</span></td>
-            <td class="thin"></td>
+            <td colspan="2">{{ row.type }}</td>
         {% endif %}
     </tr>
-{% endmacro %}
-
-{% macro nestedFieldLayoutElement(fieldLayoutElement, index, blockTypeId = '', readonly = false) %}
-    {% import '_includes/forms' as forms %}
-    {% import _self as fieldManagerMacros %}
-
-    {% set options = [
-        { label: 'Don‘t Import' | t('field-manager'), value: 'noimport' },
-        { label: 'Include' | t('field-manager'), value: 'include' },
-    ] %}
-
-    {% if className(fieldLayoutElement) == 'craft\\fieldlayoutelements\\CustomField' %}
-        {% set field = fieldLayoutElement.getField() %}
-
-        <tr data-row-id="{{ index }}" {% if blockTypeId %}data-blocktype-id="{{ blockTypeId }}"{% endif %} class="row-blocktype-field">
-            <td class="textarea icon-arrow">
-                {{ forms.textField({
-                    id: 'name',
-                    name: 'name',
-                    value: field.name,
-                    readonly: readonly,
-                }) }}
-            </td>
-
-            <td class="textarea">
-                {{ forms.textField({
-                    id: 'handle',
-                    name: 'handle',
-                    class: 'code',
-                    value: field.handle,
-                    readonly: readonly,
-                }) }}
-            </td>
-
-            {% if className(field) != 'craft\\fields\\MissingField' %}
-                <td>{{ displayName(className(field)) }}</td>
-
-                <td class="thin">
-                    {{ forms.selectField({
-                        id: 'import',
-                        class: 'importSelect importSelectNested',
-                        name: 'import',
-                        options: options,
-                    }) }}
-                </td>
-            {% else %}
-                <td><span class="error">{{ className(field) }}</span></td>
-                <td class="thin"></td>
-            {% endif %}
-        </tr>
-    {% else %}
-        <tr data-row-id="{{ index }}" {% if blockTypeId %}data-blocktype-id="{{ blockTypeId }}"{% endif %} class="row-blocktype-field">
-            <td class="textarea icon-arrow">
-                {{ forms.textField({
-                    id: 'name',
-                    name: 'name',
-                    value: displayName(fieldLayoutElement),
-                    readonly: readonly,
-                }) }}
-            </td>
-
-            <td class="textarea">
-                
-            </td>
-
-            <td>{{ displayName(fieldLayoutElement) }}</td>
-
-            <td class="thin">
-                {{ forms.selectField({
-                    id: 'import',
-                    class: 'importSelect importSelectNested',
-                    name: 'import',
-                    options: options,
-                }) }}
-            </td>
-        </tr>
-    {% endif %}
 {% endmacro %}

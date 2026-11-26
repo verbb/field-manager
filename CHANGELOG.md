@@ -11,6 +11,7 @@
 - Cloning a Matrix field now names the copied entry types “{name} Copy” with a matching handle, and carries over their settings such as title, slug and status options, description, icon and colour.
 - Imported entry types whose handle is already taken now get the next free number, such as `textBlock2`, instead of a random suffix.
 - The “Unused” label on the Fields page is now “Not in any layout”, and no longer counts field layouts that have been deleted.
+- Field Manager no longer registers its own `displayName()` Twig function, as Verbb Base provides the same function.
 
 ### Fixed
 - Fixed editing a field through Field Manager resetting its translation method to “Not translatable”.
@@ -29,6 +30,7 @@
 ### Deprecated
 - Deprecated `Service::processCloneSuperTable()`, `Export::processSuperTable()`, `Import::processMatrix()` and `Import::processSuperTable()`. Super Table fields are now handled as Matrix fields.
 - Deprecated `craft.fieldManager.createFieldLayoutFromConfig()`.
+- Deprecated `verbb\fieldmanager\web\twig\Extension`.
 
 ## 4.0.13 - 2026-11-24
 

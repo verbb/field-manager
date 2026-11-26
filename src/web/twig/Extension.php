@@ -4,6 +4,9 @@ namespace verbb\fieldmanager\web\twig;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
+/**
+ * @deprecated in 4.0.14. No longer registered: Verbb Base provides the same `displayName()` Twig function.
+ */
 class Extension extends AbstractExtension
 {
     // Public Methods

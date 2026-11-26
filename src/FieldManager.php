@@ -3,7 +3,6 @@ namespace verbb\fieldmanager;
 
 use verbb\fieldmanager\base\PluginTrait;
 use verbb\fieldmanager\models\Settings;
-use verbb\fieldmanager\web\twig\Extension;
 use verbb\fieldmanager\variables\FieldManagerVariable;
 
 use Craft;
@@ -41,7 +40,6 @@ class FieldManager extends Plugin
 
         self::$plugin = $this;
 
-        $this->_registerTwigExtensions();
         $this->_registerVariables();
 
         if (Craft::$app->getRequest()->getIsCpRequest()) {
@@ -73,11 +71,6 @@ class FieldManager extends Plugin
 
     // Private Methods
     // =========================================================================
-
-    private function _registerTwigExtensions(): void
-    {
-        Craft::$app->getView()->registerTwigExtension(new Extension());
-    }
 
     private function _registerCpRoutes(): void
     {

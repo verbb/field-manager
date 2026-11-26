@@ -215,7 +215,9 @@ class BaseController extends Controller
         if (is_array($fields) && $fields) {
             $fieldsObj = FieldManager::$plugin->getExport()->export($fields);
 
-            $json = Json::encode($fieldsObj, JSON_PRETTY_PRINT | JSON_NUMERIC_CHECK);
+            // Values are written as they're stored. JSON_NUMERIC_CHECK used to turn option values
+            // like "01" or "1.50" into numbers, which changed them on import.
+            $json = Json::encode($fieldsObj, JSON_PRETTY_PRINT);
 
             if ($download) {
                 Craft::$app->getResponse()->sendContentAsFile($json, 'export.json');

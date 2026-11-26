@@ -56,3 +56,16 @@ it('skips fields the mapping marks as not imported', function() {
 
     expect(Craft::$app->getFields()->getFieldByHandle($newHandle))->toBeNull();
 });
+
+it('still imports exports written before 4.0.14 with numbers in place of numeric strings', function() {
+    $source = Fixtures::field(\craft\fields\Dropdown::class, ['options' => [
+        ['label' => 'First', 'value' => '01', 'default' => false],
+        ['label' => 'Second', 'value' => 'b', 'default' => false],
+    ]]);
+    $newHandle = 'legacyOptions' . Fixtures::suffix();
+
+    $result = ImportRunner::run(ImportRunner::exportJson([$source->id], legacy: true), [$source->handle => $newHandle]);
+
+    expect($result['errors'])->toBe([])
+        ->and(Craft::$app->getFields()->getFieldByHandle($newHandle))->not->toBeNull();
+});

@@ -322,8 +322,8 @@ class Import extends Component
     {
         $settings = $fieldInfo['settings'];
 
-        // Position field can't handle numbers for the toggle switches (this is probably incorrect in the plugin)
-        // but let's be nice and fix it here. This is also the format in the export.
+        // Position field can't handle numbers for the toggle switches (this is probably incorrect in the plugin).
+        // Exports before 4.0.14 wrote these as numbers, so keep converting them for older files.
         if (isset($settings['options'])) {
             foreach ($settings['options'] as $key => $value) {
                 $settings['options'][$key] = (string)$value;

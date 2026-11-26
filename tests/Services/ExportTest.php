@@ -84,3 +84,34 @@ it('keeps the Matrix export shape stable', function() {
 
     ExportShape::assertMatchesFixture('matrix', $export);
 });
+
+it('keeps numeric-looking option values as strings in the export action (FM-BUG-004)', function() {
+    $field = Fixtures::field(Dropdown::class, ['options' => [
+        ['label' => 'First', 'value' => '01', 'default' => false],
+        ['label' => 'Price', 'value' => '1.50', 'default' => false],
+    ]]);
+
+    $result = CpActionRequest::run('base/export', AdminUser::findAdmin(), ['selectedFields' => [$field->id]]);
+    $json = CpActionRequest::templateVariables($result['response'])['json'] ?? null;
+
+    expect($json)->toBeString();
+
+    $options = json_decode($json, true)[0]['settings']['options'];
+
+    expect($options[0]['value'])->toBe('01')
+        ->and($options[1]['value'])->toBe('1.50');
+});
+
+it('round-trips numeric-looking option values byte for byte', function() {
+    $source = Fixtures::field(Dropdown::class, ['options' => [
+        ['label' => 'First', 'value' => '01', 'default' => false],
+        ['label' => 'Price', 'value' => '1.50', 'default' => false],
+    ]]);
+    $newHandle = 'optionsCopy' . Fixtures::suffix();
+
+    $result = Tests\Support\ImportRunner::run(Tests\Support\ImportRunner::exportJson([$source->id]), [$source->handle => $newHandle]);
+    $imported = Craft::$app->getFields()->getFieldByHandle($newHandle);
+
+    expect($result['errors'])->toBe([])
+        ->and(array_column($imported->options, 'value'))->toBe(['01', '1.50']);
+});

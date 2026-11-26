@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Exports now keep numeric-looking values, such as dropdown option values like “01” or “1.50”, as text.
 - The “Unused” label on the Fields page is now “Not in any layout”, and no longer counts field layouts that have been deleted.
 
 ### Fixed

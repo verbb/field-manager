@@ -33,6 +33,9 @@ class Import extends Component
     public const TYPE_CKEDITOR = 'craft\ckeditor\Field';
     public const TYPE_POSITION = 'rias\positionfieldtype\fields\Position';
 
+    // CKEditor 4 shared config properties that CKEditor 5 stores on the field itself.
+    private const CKEDITOR_FIELD_SETTINGS = ['toolbar', 'headingLevels', 'options', 'js', 'css'];
+
 
     // Properties
     // =========================================================================
@@ -304,6 +307,22 @@ class Import extends Component
         $ckeConfigData = $settings['ckeConfig'] ?? null;
 
         if ($ckeConfigData === null) {
+            return $settings;
+        }
+
+        // CKEditor 5 removed shared configs and keeps their settings on each field, so map an
+        // exported CKEditor 4 config onto the field. Settings the export already has on the field win.
+        if (!class_exists(CkeConfig::class)) {
+            unset($settings['ckeConfig']);
+
+            if (is_array($ckeConfigData)) {
+                foreach (self::CKEDITOR_FIELD_SETTINGS as $attribute) {
+                    if (array_key_exists($attribute, $ckeConfigData) && !array_key_exists($attribute, $settings)) {
+                        $settings[$attribute] = $ckeConfigData[$attribute];
+                    }
+                }
+            }
+
             return $settings;
         }
 

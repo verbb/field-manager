@@ -21,6 +21,7 @@
 - Fixed Neo block type colours and icons being left out of clones and exports.
 - Fixed an error when importing a Neo block type without a sort order.
 - Fixed errors when exporting, cloning or importing Super Table fields.
+- Fixed an error when importing a CKEditor field exported with CKEditor 4 into a site running CKEditor 5.
 - Fixed failed Matrix and Neo clones and imports leaving entry types, field layouts or CKEditor configs behind.
 - Fixed fields whose type isn’t installed being skipped without a message during import.
 - Fixed errors when Field Manager actions receive a missing field, an unknown field type or no selected fields.

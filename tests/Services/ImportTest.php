@@ -215,3 +215,47 @@ it('rejects a Craft 2 export, explaining why (decision D5)', function() {
     expect($result['errors'][$handle]['type'][0] ?? '')->toContain('Craft 2')
         ->and(Craft::$app->getFields()->getFieldByHandle($handle))->toBeNull();
 });
+
+it('round-trips a CKEditor 5 field with its editor settings', function() {
+    $source = Fixtures::field(\craft\ckeditor\Field::class, ['toolbar' => ['heading', 'bold', 'link'], 'characterLimit' => 300]);
+    $newHandle = 'editorCopy' . Fixtures::suffix();
+
+    $result = ImportRunner::run(ImportRunner::exportJson([$source->id]), [$source->handle => $newHandle]);
+    $field = Craft::$app->getFields()->getFieldByHandle($newHandle);
+
+    expect($result['errors'])->toBe([])
+        ->and($field)->toBeInstanceOf(\craft\ckeditor\Field::class)
+        ->and($field->toolbar)->toBe(['heading', 'bold', 'link'])
+        ->and($field->characterLimit)->toBe(300);
+});
+
+it('imports a CKEditor 4 export on CKEditor 5 by moving its config onto the field (N10)', function() {
+    $handle = 'legacyEditor' . Fixtures::suffix();
+
+    $result = ImportRunner::run([[
+        'name' => 'Legacy Editor', 'handle' => $handle, 'instructions' => '', 'required' => false,
+        'searchable' => true, 'translationMethod' => 'none', 'type' => \craft\ckeditor\Field::class,
+        'settings' => ['ckeConfig' => [
+            'uid' => \craft\helpers\StringHelper::UUID(), 'name' => 'Simple',
+            'toolbar' => ['bold', 'italic', 'link'], 'headingLevels' => [2, 3],
+        ]],
+    ]]);
+
+    $field = Craft::$app->getFields()->getFieldByHandle($handle);
+
+    expect($result['errors'])->toBe([])
+        ->and($field)->toBeInstanceOf(\craft\ckeditor\Field::class)
+        ->and($field->toolbar)->toBe(['bold', 'italic', 'link'])
+        ->and($field->headingLevels)->toBe([2, 3]);
+});
+
+it('keeps settings already on the field over the old shared CKEditor config', function() {
+    $handle = 'mixedEditor' . Fixtures::suffix();
+
+    ImportRunner::run([[
+        'name' => 'Mixed Editor', 'handle' => $handle, 'type' => \craft\ckeditor\Field::class,
+        'settings' => ['toolbar' => ['heading'], 'ckeConfig' => ['toolbar' => ['bold']]],
+    ]]);
+
+    expect(Craft::$app->getFields()->getFieldByHandle($handle)->toolbar)->toBe(['heading']);
+});

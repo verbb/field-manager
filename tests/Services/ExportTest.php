@@ -85,6 +85,16 @@ it('keeps the Matrix export shape stable', function() {
     ExportShape::assertMatchesFixture('matrix', $export);
 });
 
+it('exports a CKEditor 5 field with its editor settings on the field', function() {
+    $field = Fixtures::field(\craft\ckeditor\Field::class, ['toolbar' => ['bold', 'italic'], 'characterLimit' => 500]);
+    $settings = FieldManager::$plugin->getExport()->export([$field->id])[0]['settings'];
+
+    // CKEditor 5 dropped shared configs; settings now live on the field itself.
+    expect($settings['toolbar'])->toBe(['bold', 'italic'])
+        ->and($settings['characterLimit'])->toBe(500)
+        ->and($settings)->not->toHaveKey('ckeConfig');
+});
+
 it('keeps numeric-looking option values as strings in the export action (FM-BUG-004)', function() {
     $field = Fixtures::field(Dropdown::class, ['options' => [
         ['label' => 'First', 'value' => '01', 'default' => false],

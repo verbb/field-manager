@@ -14,6 +14,7 @@ use Throwable;
 use benf\neo\Plugin as Neo;
 use benf\neo\Field as NeoField;
 
+use craft\ckeditor\CkeConfig;
 use craft\ckeditor\Field as CkEditorField;
 use craft\ckeditor\Plugin as CkEditor;
 
@@ -145,7 +146,8 @@ class Export extends Component
         $fieldSettings = $field->settings;
         $ckeConfigUid = $fieldSettings['ckeConfig'] ?? null;
 
-        if ($ckeConfigUid) {
+        // CKEditor 5 keeps its editor settings on the field itself; only 4.x has shared configs to inline.
+        if ($ckeConfigUid && class_exists(CkeConfig::class)) {
             try {
                 $ckeConfig = CkEditor::getInstance()->getCkeConfigs()->getByUid($ckeConfigUid);
 

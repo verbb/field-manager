@@ -1,0 +1,141 @@
+[
+    {
+        "name": "Snapshot Builder",
+        "handle": "snapshotBuilder",
+        "instructions": null,
+        "required": null,
+        "searchable": false,
+        "translationMethod": "site",
+        "translationKeyFormat": null,
+        "type": "craft\\fields\\Matrix",
+        "settings": {
+            "minEntries": null,
+            "maxEntries": null,
+            "enableVersioning": false,
+            "viewMode": "cards",
+            "showCardsInGrid": false,
+            "includeTableView": false,
+            "defaultTableColumns": [],
+            "defaultIndexViewMode": "cards",
+            "pageSize": null,
+            "createButtonLabel": null,
+            "propagationMethod": "all",
+            "propagationKeyFormat": null,
+            "siteSettings": [],
+            "entryTypes": [
+                {
+                    "name": "Text Block",
+                    "handle": "textBlock",
+                    "fieldLayout": {
+                        "tabs": [
+                            {
+                                "name": "Content",
+                                "uid": "<uid:1>",
+                                "userCondition": null,
+                                "elementCondition": null,
+                                "elements": [
+                                    {
+                                        "type": "craft\\fieldlayoutelements\\CustomField",
+                                        "handle": null,
+                                        "oldFieldUid": null,
+                                        "label": null,
+                                        "instructions": null,
+                                        "tip": null,
+                                        "warning": null,
+                                        "required": false,
+                                        "width": 100,
+                                        "dateAdded": null,
+                                        "uid": "<uid:2>",
+                                        "userCondition": null,
+                                        "elementCondition": null,
+                                        "fieldUid": "<uid:3>",
+                                        "editCondition": null,
+                                        "elementEditCondition": null
+                                    },
+                                    {
+                                        "type": "craft\\fieldlayoutelements\\CustomField",
+                                        "handle": null,
+                                        "oldFieldUid": null,
+                                        "label": null,
+                                        "instructions": null,
+                                        "tip": null,
+                                        "warning": null,
+                                        "required": false,
+                                        "width": 100,
+                                        "dateAdded": null,
+                                        "uid": "<uid:4>",
+                                        "userCondition": null,
+                                        "elementCondition": null,
+                                        "fieldUid": "<uid:5>",
+                                        "editCondition": null,
+                                        "elementEditCondition": null
+                                    }
+                                ]
+                            }
+                        ],
+                        "generatedFields": [],
+                        "cardView": [],
+                        "thumbFieldKey": null,
+                        "cardThumbAlignment": "end"
+                    }
+                },
+                {
+                    "name": "Image Block",
+                    "handle": "imageBlock",
+                    "fieldLayout": {
+                        "tabs": [
+                            {
+                                "name": "Content",
+                                "uid": "<uid:6>",
+                                "userCondition": null,
+                                "elementCondition": null,
+                                "elements": [
+                                    {
+                                        "type": "craft\\fieldlayoutelements\\CustomField",
+                                        "handle": null,
+                                        "oldFieldUid": null,
+                                        "label": null,
+                                        "instructions": null,
+                                        "tip": null,
+                                        "warning": null,
+                                        "required": false,
+                                        "width": 100,
+                                        "dateAdded": null,
+                                        "uid": "<uid:7>",
+                                        "userCondition": null,
+                                        "elementCondition": null,
+                                        "fieldUid": "<uid:8>",
+                                        "editCondition": null,
+                                        "elementEditCondition": null
+                                    },
+                                    {
+                                        "type": "craft\\fieldlayoutelements\\CustomField",
+                                        "handle": null,
+                                        "oldFieldUid": null,
+                                        "label": null,
+                                        "instructions": null,
+                                        "tip": null,
+                                        "warning": null,
+                                        "required": false,
+                                        "width": 100,
+                                        "dateAdded": null,
+                                        "uid": "<uid:9>",
+                                        "userCondition": null,
+                                        "elementCondition": null,
+                                        "fieldUid": "<uid:3>",
+                                        "editCondition": null,
+                                        "elementEditCondition": null
+                                    }
+                                ]
+                            }
+                        ],
+                        "generatedFields": [],
+                        "cardView": [],
+                        "thumbFieldKey": null,
+                        "cardThumbAlignment": "end"
+                    }
+                }
+            ]
+        }
+    }
+]

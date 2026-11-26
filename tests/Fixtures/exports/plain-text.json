@@ -1,0 +1,21 @@
+[
+    {
+        "name": "Snapshot Text",
+        "handle": "snapshotText",
+        "instructions": null,
+        "required": null,
+        "searchable": false,
+        "translationMethod": "none",
+        "translationKeyFormat": null,
+        "type": "craft\\fields\\PlainText",
+        "settings": {
+            "uiMode": "normal",
+            "placeholder": "Type here",
+            "code": false,
+            "multiline": true,
+            "initialRows": 6,
+            "charLimit": 140,
+            "byteLimit": null
+        }
+    }
+]

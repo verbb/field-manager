@@ -1,0 +1,141 @@
+name: Full tests
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  php-check:
+    name: PHP 8.2.0 syntax and imports
+    runs-on: ubuntu-22.04
+    container: php:8.2.0-cli@sha256:fa840989efc52df732278f59377e780f65d6aa8c384bb9724babf190b49f4c35
+    env:
+      COMPOSER_ALLOW_SUPERUSER: 1
+    timeout-minutes: 20
+    steps:
+    - name: Install Git for checkout
+      run: |
+        sed -i 's|deb.debian.org/debian-security|archive.debian.org/debian-security|g; s|deb.debian.org/debian|archive.debian.org/debian|g; /bullseye-updates/d' /etc/apt/sources.list
+        apt-get -o Acquire::Check-Valid-Until=false update
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
+    - uses: actions/checkout@v5
+    - name: Verify complete checkout
+      run: |
+        # Checkout trusts the workspace only in its temporary Git configuration.
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        test "$(git rev-parse --is-inside-work-tree)" = true
+        test -f .github/scripts/setup-minimum-php.sh
+        test -f tests/php-check/tests/run.php
+    - name: Install minimum PHP dependencies
+      run: bash .github/scripts/setup-minimum-php.sh
+    - name: Verify exact minimum interpreter
+      run: 'php -r ''echo PHP_VERSION, PHP_EOL; exit(PHP_VERSION === "8.2.0" ? 0 : 1);''
+
+'
+    - name: Verify integration dependency lock
+      run: php .github/scripts/check-runtime-lock.php
+    - name: Install class checker
+      run: composer install --working-dir=tests/php-check --no-interaction --prefer-dist --no-progress --no-plugins --no-scripts
+    - name: Class checker regression tests
+      run: php tests/php-check/tests/run.php
+    - name: Check validation tooling
+      run: php tests/php-check/bin/check.php --project . --vendor tests/php-check/vendor tests/php-check/src tests/php-check/bin tests/php-check/prepare.php tests/php-check/tests .github/scripts/check-runtime-lock.php
+    - name: Prepare minimum PHP dependencies
+      run: php tests/php-check/prepare.php
+    - name: Install retained dependencies on PHP 8.2.0
+      run: composer install --working-dir=.cache/verbb-tests/app --no-interaction --prefer-dist --no-progress --no-plugins --no-scripts
+    - name: Verify dependency platform requirements
+      run: composer check-platform-reqs --working-dir=.cache/verbb-tests/app --no-plugins
+    - name: Check production PHP and test runner
+      run: php tests/php-check/bin/check.php --project . --vendor .cache/verbb-tests/app/vendor --optional tests/php-check/optional.json src tests/runtime/run.php tests/runtime/pest.php tests/bootstrap-craft.php .github/scripts/runtime-preflight.php .github/scripts/prepare-check-dependencies.php tests/php-check/prepare.php
+    - name: Dependency diagnostics
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: php-8.2.0-dependencies
+        include-hidden-files: true
+        path: |
+          .cache/verbb-tests/app/composer.json
+          .cache/verbb-tests/app/composer.lock
+  pest:
+    name: PHP 8.3 (${{ matrix.order }})
+    strategy:
+      fail-fast: false
+      matrix:
+        order:
+        - default
+        - random
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v5
+    - uses: "./.github/actions/setup-test-runtime"
+      with:
+        php-version: '8.3'
+        docroot: tests/runtime/web
+    - name: Clean-install integration tests
+      run: bash .github/scripts/run-ci.sh "8.3" "${{ matrix.order }}" --fail-on-skipped
+    - uses: actions/setup-node@v4
+      if: matrix.order == 'default'
+      with:
+        node-version: '22'
+        cache: npm
+    - name: Build production assets
+      if: matrix.order == 'default'
+      run: |
+        npm ci --workspaces=false
+        npm run build
+    - name: Test diagnostics
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-diagnostics-php-8.3-${{ matrix.order }}
+        include-hidden-files: true
+        path: |-
+          .cache/verbb-tests/latest.log
+          .cache/verbb-tests/junit.xml
+          .cache/verbb-tests/result.json
+          .cache/verbb-tests/app/storage/logs/
+
+          .cache/verbb-tests/events.log
+          .cache/verbb-tests/interpreter.json
+          .cache/verbb-tests/tested-inputs.json
+  pest-minimum:
+    name: PHP 8.2.0 (${{ matrix.order }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        order:
+        - default
+        - random
+    steps:
+    - uses: actions/checkout@v5
+    - uses: "./.github/actions/setup-test-runtime"
+      with:
+        php-version: 8.2.0
+        docroot: tests/runtime/web
+    - name: Verify exact minimum interpreter and integration lock
+      run: |
+        ddev exec --service php-minimum --raw -- php -r 'echo PHP_VERSION, PHP_EOL; exit(PHP_VERSION === "8.2.0" ? 0 : 1);'
+        ddev exec --service php-minimum --raw -- php .github/scripts/check-runtime-lock.php
+    - name: Clean-install integration and performance tests
+      run: bash .github/scripts/run-ci.sh "8.2.0" "${{ matrix.order }}" --fail-on-skipped
+    - name: Verify installed dependency platform requirements
+      run: ddev exec --service php-minimum --raw -- composer check-platform-reqs --working-dir=.cache/verbb-tests/app --no-plugins
+    - name: Test diagnostics
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: php-8.2.0-${{ matrix.order }}
+        include-hidden-files: true
+        path: |-
+          .cache/verbb-tests/latest.log
+          .cache/verbb-tests/junit.xml
+          .cache/verbb-tests/result.json
+          .cache/verbb-tests/app/composer.json
+          .cache/verbb-tests/app/composer.lock
+          .cache/verbb-tests/app/storage/logs/
+
+          .cache/verbb-tests/events.log
+          .cache/verbb-tests/interpreter.json
+          .cache/verbb-tests/tested-inputs.json

@@ -30,3 +30,13 @@
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+# TESTING ENVIRONMENT
+.env.testing
+.env.testing.local
+/.cache/
+/.phpunit.result.cache
+/.ddev/docker-compose.tests-local.yaml
+/.ddev/config.zz-ci.yaml
+/.ddev/docker-compose.php-minimum.yaml
+/test-results/

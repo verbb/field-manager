@@ -29,10 +29,39 @@
         "craftcms/cms": "^5.0.0",
         "verbb/base": "^3.0.20"
     },
+    "require-dev": {
+        "craftcms/cms": "^5.10",
+        "craftcms/ckeditor": "5.10.0",
+        "pestphp/pest": "^3.8",
+        "pestphp/pest-plugin": "^3.0",
+        "spicyweb/craft-neo": "5.5.14",
+        "verbb/hyper": "3.1.0",
+        "verbb/super-table": "4.0.9",
+        "verbb/vizy": "4.0.7",
+        "vlucas/phpdotenv": "^5.6",
+        "yiisoft/yii2-shell": "^2.0.3"
+    },
     "autoload": {
         "psr-4": {
             "verbb\\fieldmanager\\": "src/"
         }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "craftcms/plugin-installer": true,
+            "pestphp/pest-plugin": true,
+            "yiisoft/yii2-composer": true
+        }
+    },
+    "scripts": {
+        "test": "ddev test",
+        "test:all": "ddev test --suite=all",
+        "test:perf": "ddev test --suite=performance"
     },
     "extra": {
         "name": "Field Manager",

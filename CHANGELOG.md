@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.1.0 - 2026-11-29
 
 ### Changed
 - Imports now explain why a field couldn’t be imported, and show only the fields that failed, so you can fix them and import them again without repeating the ones that worked.

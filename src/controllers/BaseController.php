@@ -5,6 +5,7 @@ use verbb\fieldmanager\FieldManager;
 
 use Craft;
 use craft\base\Field;
+use craft\fields\MissingField;
 use craft\fields\PlainText;
 use craft\helpers\ArrayHelper;
 use craft\helpers\StringHelper;
@@ -12,11 +13,24 @@ use craft\models\FieldGroup;
 use craft\web\Controller;
 
 use yii\web\NotFoundHttpException;
+use yii\web\ServerErrorHttpException;
 
 class BaseController extends Controller
 {
     // Public Methods
     // =========================================================================
+
+    public function beforeAction($action)
+    {
+        if (!parent::beforeAction($action)) {
+            return false;
+        }
+
+        $this->requireCpRequest();
+        $this->requireAdmin();
+
+        return true;
+    }
 
     public function actionIndex()
     {

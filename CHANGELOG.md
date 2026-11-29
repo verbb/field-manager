@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Field Manager actions now require an admin and a control panel request.
+
+### Fixed
+- Fixed a high-severity insufficient authorization vulnerability.
+
 ## 2.2.5 - 2021-07-10
 
 ### Changed

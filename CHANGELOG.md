@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.6 - 2026-11-30
 
 ### Changed
 - Field Manager actions now require an admin and a control panel request.

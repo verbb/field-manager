@@ -147,7 +147,7 @@ it('leaves out Matrix entry types the mapping skips', function() {
         ->and($imported->getEntryTypes()[0]->name)->toBe('Text Block');
 });
 
-it('still imports exports written before 4.0.14 with numbers in place of numeric strings', function() {
+it('still imports exports written before 4.1.0 with numbers in place of numeric strings', function() {
     $source = Fixtures::field(\craft\fields\Dropdown::class, ['options' => [
         ['label' => 'First', 'value' => '01', 'default' => false],
         ['label' => 'Second', 'value' => 'b', 'default' => false],

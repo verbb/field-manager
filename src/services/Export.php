@@ -134,7 +134,7 @@ class Export extends Component
     }
 
     /**
-     * @deprecated in 4.0.14. Super Table 4 fields extend Matrix and are exported by `processMatrix()`.
+     * @deprecated in 4.1.0. Super Table 4 fields extend Matrix and are exported by `processMatrix()`.
      */
     public function processSuperTable($field): array
     {

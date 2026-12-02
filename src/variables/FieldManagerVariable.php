@@ -11,7 +11,7 @@ class FieldManagerVariable
     // =========================================================================
 
     /**
-     * @deprecated in 4.0.14. The import screen no longer builds layouts in Twig.
+     * @deprecated in 4.1.0. The import screen no longer builds layouts in Twig.
      */
     public function createFieldLayoutFromConfig($config): FieldLayout
     {

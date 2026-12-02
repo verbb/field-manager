@@ -244,7 +244,7 @@ class Service extends Component
     }
 
     /**
-     * @deprecated in 4.0.14. Super Table 4 fields extend Matrix and are cloned by `processCloneMatrix()`.
+     * @deprecated in 4.1.0. Super Table 4 fields extend Matrix and are cloned by `processCloneMatrix()`.
      */
     public function processCloneSuperTable(FieldInterface $originField): array
     {

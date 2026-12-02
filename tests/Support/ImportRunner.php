@@ -68,7 +68,7 @@ final class ImportRunner
 
     /**
      * Mirrors the export controller's JSON encoding, so imports see exactly what a download contains.
-     * `$legacy` reproduces exports before 4.0.14, which used JSON_NUMERIC_CHECK.
+     * `$legacy` reproduces exports before 4.1.0, which used JSON_NUMERIC_CHECK.
      */
     public static function exportJson(array $fieldIds, bool $legacy = false): string
     {

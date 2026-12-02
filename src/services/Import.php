@@ -233,7 +233,7 @@ class Import extends Component
     }
 
     /**
-     * @deprecated in 4.0.14. Craft 4 Matrix exports are no longer imported, so there's nothing to process.
+     * @deprecated in 4.1.0. Craft 4 Matrix exports are no longer imported, so there's nothing to process.
      */
     public function processMatrix($fieldInfo): array
     {
@@ -241,7 +241,7 @@ class Import extends Component
     }
 
     /**
-     * @deprecated in 4.0.14. Super Table 4 fields are imported as Matrix fields.
+     * @deprecated in 4.1.0. Super Table 4 fields are imported as Matrix fields.
      */
     public function processSuperTable($fieldInfo): array
     {
@@ -291,7 +291,7 @@ class Import extends Component
         $settings = $fieldInfo['settings'];
 
         // Position field can't handle numbers for the toggle switches (this is probably incorrect in the plugin).
-        // Exports before 4.0.14 wrote these as numbers, so keep converting them for older files.
+        // Exports before 4.1.0 wrote these as numbers, so keep converting them for older files.
         if (isset($settings['options'])) {
             foreach ($settings['options'] as $key => $value) {
                 $settings['options'][$key] = (string)$value;

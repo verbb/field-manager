@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.1.1 - 2026-12-02
+
+### Changed
+- Correct the version in deprecation notices.
+
 ## 4.1.0 - 2026-11-29
 
 ### Changed

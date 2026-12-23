@@ -10,7 +10,11 @@ ddev test --filter='a test name'
 ddev test --suite=all
 ddev test --suite=performance
 npm run build
+npm run test:cp
 ```
+
+`npm run test:cp` builds the control panel assets, provisions a clean Craft app with browser fixtures and
+runs the Playwright tests in `tests/browser-cp` against it in Chromium.
 
 The command starts the dedicated test project, installs dependencies inside DDEV,
 creates a clean Craft application, installs this checkout as a Composer path

@@ -66,7 +66,7 @@ it('names duplicated Matrix entry types as readable copies', function() {
     $origin = Fixtures::matrix();
     $clone = cloneOf($origin);
 
-    // Reusing the original entry types instead is a 4.1 clone option (FM-FEAT-001).
+    // Reusing the original entry types instead is a 4.2 clone option (FM-FEAT-001).
     foreach ($clone->getEntryTypes() as $i => $entryType) {
         $source = $origin->getEntryTypes()[$i];
 

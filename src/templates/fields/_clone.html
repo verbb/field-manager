@@ -1,0 +1,22 @@
+{# Field Manager's part of the clone screen, above Craft's own field editor. #}
+{% import '_includes/forms' as forms %}
+
+{{ hiddenInput('originFieldId', origin.id) }}
+
+<div class="field-manager-clone-from">
+    <span class="cp-icon small">{{ iconSvg('copy') }}</span>
+    <span>{{ 'Copying every setting from {name}. Change anything before you save.' | t('field-manager', { name: origin.name }) }}</span>
+</div>
+
+{% if isMatrix %}
+    {{ forms.radioGroupField({
+        label: 'Entry Types' | t('field-manager'),
+        instructions: 'The copy can share {name}’s entry types, or get its own copies to change without affecting {name}.' | t('field-manager', { name: origin.name }),
+        name: 'entryTypes',
+        options: [
+            { label: 'Copy them' | t('field-manager'), value: 'copy' },
+            { label: 'Share them with {name}' | t('field-manager', { name: origin.name }), value: 'share' },
+        ],
+        value: 'copy',
+    }) }}
+{% endif %}

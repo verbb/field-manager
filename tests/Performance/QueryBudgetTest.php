@@ -41,7 +41,7 @@ it('works out unused fields for 200 fields in a bounded number of queries', func
     recordBaseline('unused-fields-200', $profile);
 
     expect($profile['resultSize'])->toBe(100)
-        // Two raw queries regardless of field count; must stay constant.
+        // Constant regardless of field count.
         ->and($profile['queries'])->toBeLessThanOrEqual(BUDGET_UNUSED_FIELDS);
 })->group('perf');
 
@@ -85,7 +85,12 @@ it('renders the fields index for 100 fields within budget', function() {
     }
     Craft::$app->getFields()->refreshFields();
 
-    $profile = QueryProfiler::profile(fn() => CpRender::template('field-manager/index', ['getUnusedFields' => FieldManager::$plugin->getService()->getUnusedFields()]));
+    // The page's action works out each field's usage, fill rate and tags, so it's profiled with the render.
+    $profile = QueryProfiler::profile(function() {
+        $result = CpActionRequest::run('base/index', AdminUser::findAdmin());
+
+        return CpRender::template('field-manager/index', CpActionRequest::templateVariables($result['response']));
+    });
     recordBaseline('index-100-fields', $profile);
 
     expect($profile['queries'])->toBeLessThanOrEqual(BUDGET_INDEX_100);

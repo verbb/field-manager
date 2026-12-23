@@ -55,17 +55,6 @@ it('counts fields used only inside a Vizy block type as used (#104)', function()
     }
 });
 
-it('labels fields that are not in any layout on the index', function() {
-    $unused = Fixtures::plainText(['name' => 'Lonely Field']);
-
-    $html = Tests\Support\CpRender::template('field-manager/index', [
-        'getUnusedFields' => FieldManager::$plugin->getService()->getUnusedFields(),
-    ]);
-
-    expect($html)->toContain('Not in any layout')
-        ->and($html)->not->toContain('>Unused<');
-});
-
 it('lists entry types on the Audit page with Craft 5 edit URLs', function() {
     $field = Fixtures::plainText();
     $entryType = Fixtures::entryType('Audited', [$field]);

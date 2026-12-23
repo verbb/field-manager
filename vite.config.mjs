@@ -4,8 +4,9 @@ import { defineConfig } from 'vite';
 
 const root = resolve(import.meta.dirname, 'src/web/assets/cp');
 const jsEntries = {
-    js: 'field-manager',
-    'plugin-kit': 'plugin-kit',
+    js: 'field-manager.js',
+    'plugin-kit': 'plugin-kit.js',
+    app: 'app.ts',
 };
 
 export default defineConfig(({ mode }) => {
@@ -15,8 +16,9 @@ export default defineConfig(({ mode }) => {
         throw new Error(`Unknown asset build mode: ${mode}`);
     }
 
-    // Plugin Kit's web components need native class fields, so its bundle keeps Vite's modern default target.
-    const isPluginKit = mode === 'plugin-kit';
+    // Plugin Kit's web components need native class fields, so its bundle keeps Vite's modern default target,
+    // as do the screens that use them.
+    const isPluginKit = mode === 'plugin-kit' || mode === 'app';
 
     const output = isCssBuild ? {
         assetFileNames: '[name][extname]',
@@ -29,7 +31,7 @@ export default defineConfig(({ mode }) => {
 
     return {
         root,
-        input: resolve(root, isCssBuild ? 'src/field-manager.css' : `src/${jsEntries[mode]}.js`),
+        input: resolve(root, isCssBuild ? 'src/field-manager.css' : `src/${jsEntries[mode]}`),
         build: {
             outDir: resolve(root, 'dist'),
             emptyOutDir: isCssBuild,

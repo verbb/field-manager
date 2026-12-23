@@ -40,3 +40,4 @@
 /.ddev/config.zz-ci.yaml
 /.ddev/docker-compose.php-minimum.yaml
 /test-results/
+/tests/runtime/web/cpresources/

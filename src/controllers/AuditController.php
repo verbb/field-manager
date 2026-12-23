@@ -3,34 +3,38 @@ namespace verbb\fieldmanager\controllers;
 
 use verbb\fieldmanager\FieldManager;
 
-use craft\web\Controller;
+use craft\helpers\UrlHelper;
 
 use yii\web\Response;
 
-class AuditController extends Controller
+/**
+ * The old Audit page, and the Layouts page from earlier 4.2 builds before layouts became sources on the Fields page. Both
+ * `field-manager/audit` and `field-manager/layouts` still work, and open the Fields page (`field-manager/fields`) on
+ * the layout asked for.
+ */
+class AuditController extends BaseCpController
 {
     // Public Methods
     // =========================================================================
 
-    public function beforeAction($action): bool
+    public function actionIndex(?int $layout = null, ?int $field = null): Response
     {
-        if (!parent::beforeAction($action)) {
-            return false;
+        $layoutIds = array_column(FieldManager::$plugin->getUsage()->getLayouts(), 'tabs', 'id');
+        $selected = $layout && isset($layoutIds[$layout]) ? $layout : null;
+
+        // Without a layout, open the first layout that uses the field asked for.
+        if (!$selected && $field) {
+            foreach ($layoutIds as $id => $tabs) {
+                foreach ($tabs as $tab) {
+                    if (in_array($field, array_column($tab['fields'], 'fieldId'), true)) {
+                        $selected = $id;
+
+                        break 2;
+                    }
+                }
+            }
         }
 
-        $this->requireCpRequest();
-        $this->requireAdmin();
-
-        return true;
+        return $this->redirect(UrlHelper::cpUrl('field-manager/fields', $selected ? ['source' => 'layout:' . $selected] : []));
     }
-
-    public function actionIndex(): Response
-    {
-        $elementInfo = FieldManager::$plugin->getAudit()->getElementInfo();
-
-        return $this->renderTemplate('field-manager/audit', [
-            'elementInfo' => $elementInfo,
-        ]);
-    }
-
 }

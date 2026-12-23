@@ -1,5 +1,52 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Added a new Fields page, with every field on one page, search, a type filter, sorting and a choice of columns. Sources list fields not in any layout, fields Health has flagged, each tag and each field layout. Columns show the layouts each field is used in, how many elements have a value for it and what Health found about it. ([#58](https://github.com/verbb/field-manager/issues/58), [#62](https://github.com/verbb/field-manager/issues/62), [#105](https://github.com/verbb/field-manager/issues/105))
+- Added a Health page that finds duplicate fields, fields not in any layout, fields never filled in, missing field types, relation fields without a limit, unused entry types, fields without instructions and handles that break the site’s naming. Each finding has a button for its fix, and each check can be turned off from its menu. ([#63](https://github.com/verbb/field-manager/issues/63))
+- Added duplicate field detection, showing whether Craft can merge each group and the `fields/merge` command to run. Fields with identical settings only count as duplicates when they also share a name, handle or instructions. ([#101](https://github.com/verbb/field-manager/issues/101))
+- Added fill rates, calculated in a queue job, showing how many elements have a value for each field and the most items any element relates to.
+- Added a new import that compares an export with the site before anything changes. Each field shows whether it’s new, the same as here, different here or has a handle in use, with each changed setting’s value here and in the file, and you choose to create it, keep the existing field, update it, create a copy beside it under a new name and handle, or leave it out. ([#14](https://github.com/verbb/field-manager/issues/14))
+- Added choosing or dropping an export file on the Import page, alongside pasting its JSON. The page says how many fields the file holds, or why it can’t be imported, before you review it.
+- Added a URL for the import’s Review step, so refreshing it keeps the file and the choices made on it for a day.
+- Added the option to export the fields that Matrix entry types and Neo block types use, so importing into another site keeps their entry type and block type layouts. ([#89](https://github.com/verbb/field-manager/issues/89), [#56](https://github.com/verbb/field-manager/issues/56))
+- Added an export preview, listing the fields in an export, including the fields Matrix entry types and Neo block types use, with a button to copy the file’s JSON.
+- Added each field layout as a source on the Fields page, grouped by what owns it, listing its fields in layout order with the label each has there and its fill rate in that layout. ([#22](https://github.com/verbb/field-manager/issues/22))
+- Added a list of every layout a field is used in, opened from its Used In column, with the tab it’s on, any label or handle it has there, whether it’s required and how many of that layout’s elements have a value for it, plus a Matrix or Neo field’s entry types or block types.
+- Added tags for organising fields, each a source on the Fields page, with colours and a Tags settings page for renaming, reordering and deleting them. Tags are saved in project config. ([#81](https://github.com/verbb/field-manager/issues/81))
+- Added editing the translation method, searchable setting and instructions of several fields at once.
+- Added “Replace in layouts” to put another field in a field’s place in every entry type that uses it.
+- Added a count of the elements holding a value before deleting a field or changing how fields are translated.
+- Added the choice, when cloning a Matrix field, to share its entry types with the original instead of copying them. ([#106](https://github.com/verbb/field-manager/issues/106))
+- Added “Save as a new field” to Craft’s field edit screen.
+- Added an “Open Field Manager” button to Craft’s Fields page, for admins.
+- Added the `field-manager/export`, `field-manager/import` and `field-manager/audit` console commands.
+- Added the `registerFieldHandlers` event, for plugins to teach Field Manager how to export, import and clone their field types.
+- Added the `defineFieldUsages` event, for plugins that store field layouts outside Craft to report where fields are used.
+- Added the `pluginName`, `disabledHealthChecks`, `fieldTags` and `tags` settings.
+
+### Changed
+- Field Manager is now available read-only where admin changes are turned off, opening on the Health page, so fill rates and the checks that use them count a production site’s live content. Fields can still be viewed and exported there.
+- Clicking a field’s name now opens Craft’s field editor in a slideout, in place of Field Manager’s own edit modal. Where admin changes are off, it opens Craft’s read-only field screen, on Craft 5.6 and later.
+- Cloning a field now opens Craft’s field editor, filled in from the original, so any setting can change before the copy is saved.
+- New field now opens Craft’s field editor in a slideout on the Fields page, rather than leaving Field Manager.
+- Field usage now finds the owner of every field layout through Craft, including plugin layouts such as Neo and Vizy, and loads in a fixed number of queries rather than one per layout. ([#104](https://github.com/verbb/field-manager/issues/104))
+- Imports now show any JavaScript, CSS, Twig or templates a field would add to the site, such as a CKEditor field’s config JavaScript or an entry type’s title format, and only create or update those fields once you confirm you trust the code. The `field-manager/import` command skips them unless you pass `--allow-code`.
+- Exports now leave out settings that look like credentials, such as API keys and passwords, unless they refer to an environment variable. The import lists the settings that were left out, so you can set them on the other site. Pass `--include-secrets` to the `field-manager/export` command to keep them.
+- Exports now include each field’s UID and Field Manager’s format version, and each Matrix entry type’s UID and settings. Earlier versions of Field Manager ignore the additions and can still import these files.
+- Export files are now named with the date and time they were made, such as `field-manager-export-20261202-205412.json`, rather than `export.json`.
+- Imports now raise PHP’s time and memory limits while they save fields, so a large import doesn’t stop partway.
+- Field Manager’s pages are now listed under it in the control panel navigation, rather than as tabs.
+- Field Manager no longer shows in the control panel navigation for users who aren’t admins.
+
+### Deprecated
+- Deprecated `FieldManager::$plugin->getService()`. Use `getCloning()` and `getUsage()` instead.
+- Deprecated `Service::processCloneMatrix()`, `Service::processCloneNeo()`, `Service::processCloneNeoGroups()`, `Export::processMatrix()`, `Export::processNeo()`, `Export::processCkEditor()`, `Import::processNeo()`, `Import::processPosition()` and `Import::processCkEditor()`. Field types are now handled by field handlers.
+
+### Removed
+- Removed the Audit page. Each field layout is now a source on the Fields page, and the Audit page’s URL opens it.
+
 ## 4.1.1 - 2026-12-02
 
 ### Changed

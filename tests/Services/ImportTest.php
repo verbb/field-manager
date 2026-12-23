@@ -106,7 +106,7 @@ it('warns when a Matrix import refers to nested fields this site does not have (
     $warnings = FieldManager::$plugin->getImport()->getWarnings();
 
     // The import still completes, but no longer looks complete: each entry type with missing fields is named.
-    // Exporting and remapping nested fields is the 4.1 import engine's job.
+    // Exporting and remapping nested fields is the 4.2 import engine's job.
     expect($result['errors'])->toBe([])
         ->and($fields->getFieldByHandle($matrixHandle))->toBeInstanceOf(Matrix::class)
         ->and($warnings)->toHaveCount(2)

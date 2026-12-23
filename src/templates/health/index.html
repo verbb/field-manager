@@ -1,0 +1,309 @@
+{% extends 'field-manager/_layouts' %}
+
+{% set crumbs = [
+    { label: 'Field Manager' | t('field-manager'), url: url('field-manager') },
+] %}
+
+{% set title = 'Health' | t('field-manager') %}
+{% set selectedSubnavItem = 'health' %}
+
+{# Each check is its own card, so the page sits on the page background without Craft's content pane. #}
+{% set bareContent = true %}
+{% set hidePluginFooter = true %}
+{% set readOnlyNotice = 'Admin changes are off here, so nothing can be changed. Fill rates count this site’s live content, so the checks that use them are most accurate here.' | t('field-manager') %}
+
+{% do view.registerAssetBundle('verbb\\fieldmanager\\web\\assets\\cp\\AppAsset') %}
+
+{% set toneIcons = { error: 'triangle-exclamation', warning: 'triangle-exclamation', info: 'circle-info' } %}
+
+{# How many findings each check has: duplicate groups, or the items it lists. #}
+{% set findingCounts = found | reduce((all, check) => all | merge({ (check.handle): check.handle == 'duplicates' ? duplicateGroups | length : check.items | length }), {}) %}
+
+{# A field's name, which opens it in Craft's field editor, with its handle. Where admin changes are off, it links to
+   Craft's read-only field screen instead, since Craft's slideout would still offer Save. #}
+{% macro fieldLink(field, canOpenFields) %}
+    {% if canOpenFields and craft.app.config.general.allowAdminChanges %}
+        <button type="button" class="field-manager-field-link" data-health-open="{{ field.id }}">{{ field.name }}</button>
+    {% elseif canOpenFields %}
+        <a class="field-manager-field-link" href="{{ cpUrl('settings/fields/edit/' ~ field.id) }}">{{ field.name }}</a>
+    {% else %}
+        <span class="field-manager-field-link">{{ field.name }}</span>
+    {% endif %}
+    <span class="field-manager-handle">{{ field.handle }}</span>
+{% endmacro %}
+
+{% macro type(field) %}
+    <span class="field-manager-type{{ field.missing ? ' field-manager-type-missing' }}"><span class="cp-icon small">{{ field.icon | raw }}</span>{{ field.typeName }}</span>
+{% endmacro %}
+
+{# A fill-rate calculation the page offers to run. #}
+{% macro calculateButton(label, primary) %}
+    <form method="post" accept-charset="UTF-8">
+        {{ csrfInput() }}
+        {{ actionInput('field-manager/health/calculate-fill-rates') }}
+        {{ redirectInput('field-manager/health') }}
+        <button type="submit" class="btn field-manager-btn-icon{{ primary ? ' submit' }}"><span class="cp-icon small" aria-hidden="true">{{ iconSvg('arrows-rotate') }}</span>{{ label }}</button>
+    </form>
+{% endmacro %}
+
+{# Checks waiting on fill rates carry their own button, so the header only offers it once there's nothing waiting. #}
+{% block actionButton %}
+    {% if not waiting %}
+        <div class="field-manager-fill-rates-action">
+            {% if fillRatesQueued %}
+                <span class="field-manager-muted">{{ 'Calculating fill rates…' | t('field-manager') }}</span>
+            {% else %}
+                {% if fillRates %}
+                    <span class="field-manager-muted">{{ 'Fill rates from {date}' | t('field-manager', { date: fillRates.generatedAt | datetime('short') }) }}</span>
+                {% endif %}
+                {{ _self.calculateButton(fillRates ? 'Recalculate fill rates' | t('field-manager') : 'Calculate fill rates' | t('field-manager'), false) }}
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block blockContent %}
+
+<div class="field-manager-health" data-field-manager-health>
+    <div class="field-manager-health-checks">
+        {# Checks that can't run until fill rates are counted, with the action that unlocks them. #}
+        {% if waiting %}
+            <section class="field-manager-check field-manager-fill-rates" aria-labelledby="field-manager-fill-rates-label">
+                <div class="field-manager-fill-rates-header">
+                    <span class="field-manager-check-icon" aria-hidden="true">{{ iconSvg('clock') }}</span>
+                    <span class="field-manager-check-title">
+                        <span class="field-manager-check-label" id="field-manager-fill-rates-label">{{ 'Waiting on fill rates' | t('field-manager') }}</span>
+                        <span class="field-manager-check-description">{{ '{count, plural, =1{This check needs} other{These checks need}} to know how often each field is filled in. It’s counted in a queue job, leaving out drafts, revisions and deleted elements.' | t('field-manager', { count: waiting | length }) }}</span>
+                    </span>
+                    {% if fillRatesQueued %}
+                        <span class="field-manager-fill-rates-status"><span class="spinner small" aria-hidden="true"></span>{{ 'Calculating. Reload when the queue job finishes.' | t('field-manager') }}</span>
+                    {% else %}
+                        {{ _self.calculateButton('Calculate fill rates' | t('field-manager'), true) }}
+                    {% endif %}
+                </div>
+
+                <ul class="field-manager-fill-rates-checks">
+                    {% for check in waiting %}
+                        <li>
+                            <span class="field-manager-check-icon field-manager-check-icon-small field-manager-check-off" aria-hidden="true">{{ iconSvg('clock') }}</span>
+                            <span>{{ check.label }}</span>
+                            <span class="field-manager-muted flex-grow">{{ check.description }}</span>
+                            {% if canMakeChanges %}<button type="button" class="btn small field-manager-btn-quiet" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off' | t('field-manager') }}</button>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
+
+        {% for check in found %}
+            {% set count = findingCounts[check.handle] %}
+            {# The worst checks start open; the advice-only ones start closed. #}
+            {% set open = check.tone != 'info' %}
+
+            <section class="field-manager-check field-manager-check-{{ check.tone }}" data-check="{{ check.handle }}" data-default-open="{{ open ? '1' : '0' }}">
+                <div class="field-manager-check-header" data-check-header>
+                    <button type="button" class="field-manager-check-toggle" aria-expanded="{{ open ? 'true' : 'false' }}" aria-controls="field-manager-check-{{ check.handle }}" data-check-toggle-open>
+                        <span class="field-manager-check-icon" aria-hidden="true">{{ iconSvg(toneIcons[check.tone]) }}</span>
+                        <span class="field-manager-check-title">
+                            <span class="field-manager-check-label">{{ check.label }}</span>
+                            <span class="field-manager-check-description">{{ check.description }}</span>
+                        </span>
+                    </button>
+
+                    <span class="field-manager-badge field-manager-badge-{{ check.tone }}">
+                        {% if check.handle == 'duplicates' %}
+                            {{ '{count, plural, =1{# group} other{# groups}}' | t('field-manager', { count: count }) }}
+                        {% elseif check.handle == 'unusedEntryTypes' %}
+                            {{ '{count, plural, =1{# entry type} other{# entry types}}' | t('field-manager', { count: count }) }}
+                        {% elseif check.handle == 'handleStyle' %}
+                            {{ '{count, plural, =1{# handle} other{# handles}}' | t('field-manager', { count: count }) }}
+                        {% else %}
+                            {{ '{count, plural, =1{# field} other{# fields}}' | t('field-manager', { count: count }) }}
+                        {% endif %}
+                    </span>
+
+                    {% if canMakeChanges %}
+                        <button type="button" class="btn action-btn menubtn field-manager-check-menu" aria-label="{{ 'Options for {check}' | t('field-manager', { check: check.label }) }}" aria-controls="field-manager-check-menu-{{ check.handle }}" data-disclosure-trigger></button>
+                        <div id="field-manager-check-menu-{{ check.handle }}" class="menu menu--disclosure">
+                            <ul>
+                                <li><button type="button" class="menu-item" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off this check' | t('field-manager') }}</button></li>
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    <span class="field-manager-check-chevron" aria-hidden="true" data-check-chevron>{{ iconSvg('chevron-right') }}</span>
+                </div>
+
+                <div class="field-manager-check-body" id="field-manager-check-{{ check.handle }}"{% if not open %} hidden{% endif %}>
+                    {% if check.handle == 'duplicates' %}
+                        {% for group in duplicateGroups %}
+                            <div class="field-manager-duplicate">
+                                <div class="field-manager-duplicate-fields">
+                                    {% for member in group.fields %}
+                                        {% set field = fields[member.id] %}
+                                        {% if not loop.first %}
+                                            <span class="field-manager-duplicate-join" aria-hidden="true">{{ iconSvg('code-merge') }}</span>
+                                        {% endif %}
+                                        <div class="field-manager-duplicate-field">
+                                            <div>{{ _self.fieldLink(field, canOpenFields) }}</div>
+                                            <div class="field-manager-muted">
+                                                {% if field.usedBy %}
+                                                    {{ '{count, plural, =1{# layout} other{# layouts}}' | t('field-manager', { count: field.usedBy }) }}{% if field.fill %} · {{ '{percent}% filled in' | t('field-manager', { percent: field.fill.percent }) }}{% endif %}
+                                                {% else %}
+                                                    {{ 'Not in any layout' | t('field-manager') }}
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+
+                                <div class="field-manager-duplicate-footer">
+                                    <span class="field-manager-badge{{ group.identicalSettings ? ' field-manager-badge-warning' }}">{{ group.identicalSettings ? 'Identical settings' | t('field-manager') : 'Similar names' | t('field-manager') }}</span>
+                                    <span class="field-manager-muted flex-grow">{{ group.mergeable ? 'Craft can merge these fields.' | t('field-manager') : (group.reason ?? 'Craft can’t merge these fields.' | t('field-manager')) }}</span>
+
+                                    {% if canMakeChanges and group.fields | length == 2 %}
+                                        <button type="button" class="btn small" data-health-replace="{{ fields[group.fields[1].id].dialog | json_encode }}" data-replacement="{{ group.fields[0].id }}">{{ 'Replace in layouts…' | t('field-manager') }}</button>
+                                    {% endif %}
+                                    {% if group.mergeable %}
+                                        <button type="button" class="btn small" data-health-merge="{{ { command: group.command, identical: group.identicalSettings, names: group.fields | map(f => f.name) } | json_encode }}">{{ canMakeChanges ? 'Merge…' | t('field-manager') : 'Show merge command' | t('field-manager') }}</button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% elseif check.handle == 'unusedEntryTypes' %}
+                        <table class="field-manager-check-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ 'Entry Type' | t('app') }}</th>
+                                    <th scope="col" class="field-manager-check-actions"><span class="visually-hidden">{{ 'Actions' | t('app') }}</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in check.items %}
+                                    <tr>
+                                        <th scope="row">{{ item.label }}</th>
+                                        <td class="field-manager-check-actions">{% if item.url %}<a class="btn small" href="{{ item.url }}">{{ 'Edit entry type' | t('field-manager') }}</a>{% endif %}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <table class="field-manager-check-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ 'Field' | t('field-manager') }}</th>
+                                    <th scope="col">{{ check.handle == 'missingType' ? 'Field Type' | t('field-manager') : 'Type' | t('app') }}</th>
+                                    <th scope="col">
+                                        {% if check.handle == 'unused' %}{{ 'Values Stored' | t('field-manager') }}{% else %}{{ 'Used In' | t('field-manager') }}{% endif %}
+                                    </th>
+                                    {% if check.handle == 'unused' %}
+                                        <th scope="col">{{ 'Tags' | t('field-manager') }}</th>
+                                    {% endif %}
+                                    <th scope="col" class="field-manager-check-actions"><span class="visually-hidden">{{ 'Actions' | t('app') }}</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in check.items %}
+                                    {% set field = fields[item.fieldId] ?? null %}
+                                    {% if field %}
+                                        <tr>
+                                            <th scope="row">
+                                                {{ _self.fieldLink(field, canOpenFields) }}
+                                                {% if item.detail %}<div class="field-manager-muted">{{ item.detail }}</div>{% endif %}
+                                            </th>
+                                            <td>
+                                                {% if check.handle == 'missingType' %}
+                                                    {{ field.typeName }} <span class="field-manager-muted">{{ '(plugin not installed)' | t('field-manager') }}</span>
+                                                {% else %}
+                                                    {{ _self.type(field) }}
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if check.handle == 'unused' %}
+                                                    {% set stored = storedValues[field.id] ?? null %}
+                                                    {% if stored %}
+                                                        {{ '{count, plural, =1{# element} other{# elements}}' | t('field-manager', { count: stored }) }}
+                                                    {% else %}
+                                                        <span class="field-manager-muted">{{ 'None' | t('app') }}</span>
+                                                    {% endif %}
+                                                {% elseif field.owners %}
+                                                    {{ field.owners | join(', ') }}
+                                                {% else %}
+                                                    <span class="field-manager-muted">{{ 'Not in any layout' | t('field-manager') }}</span>
+                                                {% endif %}
+                                            </td>
+                                            {% if check.handle == 'unused' %}
+                                                <td>
+                                                    {% for tagName in field.tags %}
+                                                        {% set tag = tags[tagName] ?? { name: tagName, color: null } %}
+                                                        <span class="field-manager-tag">{% if tag.color %}<span class="field-manager-tag-dot" style="background: var(--{{ tag.color }}-500, var(--{{ tag.color }}))"></span>{% endif %}{{ tag.name }}</span>
+                                                    {% endfor %}
+                                                </td>
+                                            {% endif %}
+                                            <td class="field-manager-check-actions">
+                                                {% if canMakeChanges %}
+                                                    {% if check.handle in ['unused', 'missingType'] %}
+                                                        <button type="button" class="btn small field-manager-btn-danger" data-health-delete="{{ field.dialog | json_encode }}">{{ 'Delete…' | t('field-manager') }}</button>
+                                                    {% elseif not field.missing %}
+                                                        <button type="button" class="btn small" data-health-edit="{{ field.id }}">{{ 'Edit field' | t('field-manager') }}</button>
+                                                    {% endif %}
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endif %}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+
+                        {% if check.handle == 'missingType' %}
+                            <div class="field-manager-check-footer">{{ 'Install the plugin that provides these fields again to keep using them. Their values are still stored.' | t('field-manager') }}</div>
+                        {% elseif check.handle == 'handleStyle' %}
+                            <div class="field-manager-check-footer">{{ 'Renaming a handle breaks templates that still use the old one.' | t('field-manager') }}</div>
+                        {% elseif check.handle == 'unused' %}
+                            <div class="field-manager-check-footer">
+                                <span class="flex-grow">{{ 'Values stored come from before a field was taken out of its layouts.' | t('field-manager') }}</span>
+                                {% if canMakeChanges and check.items | length > 1 %}
+                                    <button type="button" class="btn small field-manager-btn-danger" data-health-delete-all="{{ check.items | map(item => fields[item.fieldId].dialog ?? null) | filter(f => f) | values | json_encode }}">{{ 'Delete all {count}…' | t('field-manager', { count: check.items | length }) }}</button>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </section>
+        {% endfor %}
+
+        {% if passed %}
+            <div class="field-manager-check-list">
+                <h3>{{ 'Passed' | t('field-manager') }}</h3>
+                <ul>
+                    {% for check in passed %}
+                        <li>
+                            <span class="field-manager-check-icon field-manager-check-icon-small field-manager-check-passed" aria-hidden="true">{{ iconSvg('check') }}</span>
+                            <span>{{ check.label }}</span>
+                            <span class="field-manager-muted flex-grow">{{ 'None found' | t('field-manager') }}</span>
+                            {% if canMakeChanges %}<button type="button" class="btn small field-manager-btn-quiet" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off' | t('field-manager') }}</button>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        {% if disabled %}
+            <div class="field-manager-check-list">
+                <h3>{{ 'Turned Off' | t('field-manager') }}</h3>
+                <ul>
+                    {% for check in disabled %}
+                        <li>
+                            <span class="field-manager-check-icon field-manager-check-icon-small field-manager-check-off" aria-hidden="true">{{ iconSvg('ban') }}</span>
+                            <span>{{ check.label }}</span>
+                            <span class="field-manager-muted flex-grow">{{ check.description }}</span>
+                            {% if canMakeChanges %}<button type="button" class="btn small" data-check-toggle="{{ check.handle }}" data-enabled="1">{{ 'Turn on' | t('field-manager') }}</button>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

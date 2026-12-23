@@ -1,0 +1,45 @@
+{% extends 'field-manager/_layouts/settings' %}
+
+{% import '_includes/forms' as forms %}
+
+{% set fullPageForm = true %}
+{% set selectedTab = 'tags' %}
+{% set pageTitle = 'Tags' | t('field-manager') %}
+{% set pageAction = 'field-manager/settings/save-settings' %}
+{% set pageUrl = 'field-manager/settings/tags' %}
+
+{% set colorOptions = [{ label: 'None' | t('app'), value: '' }] %}
+{% for color in ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose', 'gray'] %}
+    {% set colorOptions = colorOptions | merge([{ label: color | ucfirst | t('app'), value: color }]) %}
+{% endfor %}
+
+{% block settingsContent %}
+{# An empty value keeps the table's input in the request when every row is removed, so deleting the last tag saves. #}
+<input type="hidden" name="tagRows" value="">
+
+{% set rows = {} %}
+{% for tag in tags %}
+    {% set rows = rows | merge({ ('t' ~ loop.index0): {
+        name: tag.name,
+        color: tag.color ?? '',
+        fields: '{count, plural, =0{No fields} =1{# field} other{# fields}}' | t('field-manager', { count: tag.count }),
+    } }) %}
+{% endfor %}
+
+{{ forms.editableTableField({
+    first: true,
+    instructions: 'Tags organise fields on the Fields page, where each is a source. Renaming a tag renames it on every field that has it, and deleting one removes it from them.' | t('field-manager'),
+    id: 'tagRows',
+    name: 'tagRows',
+    cols: {
+        name: { type: 'singleline', heading: 'Name' | t('app') },
+        color: { type: 'select', heading: 'Color' | t('app'), options: colorOptions, thin: true },
+        fields: { type: 'heading', heading: 'Fields' | t('field-manager'), thin: true },
+    },
+    rows: rows,
+    allowAdd: true,
+    allowDelete: true,
+    allowReorder: true,
+    addRowLabel: 'Add a tag' | t('field-manager'),
+}) }}
+{% endblock %}

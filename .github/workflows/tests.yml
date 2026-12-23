@@ -36,6 +36,8 @@ jobs:
           docroot: tests/runtime/web
       - name: PHP integration
         run: ./tests/push integration
+      - name: Chromium CP tests
+        run: ./tests/push browser
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -45,3 +47,4 @@ jobs:
             .cache/verbb-tests/result.json
             .cache/verbb-tests/latest.log
             .cache/verbb-tests/junit.xml
+            test-results/

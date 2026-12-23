@@ -1,0 +1,36 @@
+{#
+ # The import wizard, embedded by each of its pages: Choose a File (`file`), Review (`review`) and Done (`done`).
+ # Each page fills only its own step's block. Moving on posts the page's form to its action; moving back starts again
+ # from Choose a File, which the import script handles. `importId` names a kept import, whose Review choices the
+ # browser remembers until `importDone`.
+ #}
+<pk-wizard
+    class="field-manager-wizard"
+    layout="rail"
+    submit
+    value="{{ current }}"
+    heading="{{ 'Import steps' | t('field-manager') }}"
+    back-label="{{ 'Back' | t('field-manager') }}"
+    progress-label="{{ 'Step {current} of {total}' | t('field-manager') }}"
+    done-label="{{ 'Completed' | t('field-manager') }}"
+    error-label="{{ 'Needs attention' | t('field-manager') }}"
+    data-field-manager-wizard
+    data-restart-url="{{ url('field-manager/import') }}"
+    {%- if importId ?? null %} data-import-id="{{ importId }}"{% endif %}
+    {%- if importDone ?? false %} data-import-done{% endif %}
+    {%- if current == 'done' %} hide-footer{% endif %}
+>
+    <pk-wizard-step value="file" label="{{ 'Choose a File' | t('field-manager') }}" next-label="{{ 'Review import' | t('field-manager') }}" summary="{{ fileSummary ?? '' }}">
+        {%- if current == 'file' %}{% block file %}{% endblock %}{% endif -%}
+    </pk-wizard-step>
+
+    <pk-wizard-step value="review" label="{{ 'Review' | t('field-manager') }}" next-label="{{ reviewNextLabel ?? 'Import' | t('field-manager') }}" summary="{{ reviewSummary ?? '' }}">
+        {%- if current == 'review' %}{% block review %}{% endblock %}{% endif -%}
+    </pk-wizard-step>
+
+    <pk-wizard-step value="done" label="{{ 'Done' | t('field-manager') }}">
+        {%- if current == 'done' %}{% block done %}{% endblock %}{% endif -%}
+    </pk-wizard-step>
+
+    {% block footerStart %}{% endblock %}
+</pk-wizard>

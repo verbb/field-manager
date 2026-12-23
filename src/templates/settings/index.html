@@ -10,6 +10,16 @@
 {% set pageUrl = 'field-manager/settings' %}
 
 {% block settingsContent %}
+{{ forms.textField({
+    first: true,
+    id: 'pluginName',
+    name: 'pluginName',
+    label: 'Plugin Name' | t('field-manager'),
+    value: settings.pluginName,
+    instructions: 'Rename Field Manager in the control panel navigation.' | t('field-manager'),
+    warning: macros.configWarning('pluginName', 'field-manager'),
+}) }}
+
 {{ forms.lightswitchField({
     id: 'cpSectionEnabled',
     name: 'cpSectionEnabled',

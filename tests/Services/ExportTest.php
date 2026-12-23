@@ -21,7 +21,10 @@ it('exports each field as the documented flat object', function() {
     $export = FieldManager::$plugin->getExport()->export([$field->id]);
 
     expect($export)->toHaveCount(1)
-        ->and(array_keys($export[0]))->toBe(['name', 'handle', 'instructions', 'required', 'searchable', 'translationMethod', 'translationKeyFormat', 'type', 'settings'])
+        // The original keys every Field Manager version reads, then the 4.2 additions older versions ignore.
+        ->and(array_keys($export[0]))->toBe(['name', 'handle', 'instructions', 'required', 'searchable', 'translationMethod', 'translationKeyFormat', 'type', 'settings', 'uid', '_fieldManager'])
+        ->and($export[0]['uid'])->toBe($field->uid)
+        ->and($export[0]['_fieldManager']['formatVersion'])->toBe(2)
         ->and($export[0]['type'])->toBe(PlainText::class)
         ->and($export[0]['translationMethod'])->toBe('site')
         ->and($export[0]['instructions'])->toBe('Short text');
@@ -45,7 +48,7 @@ it('keeps the plain text settings shape stable', function() {
     ExportShape::assertMatchesFixture('plain-text', $export);
 });
 
-it('exports Matrix entry types with their layout but not their nested field definitions', function() {
+it('exports Matrix entry types with their layout, and nested fields only when asked', function() {
     $matrix = Fixtures::matrix();
     $export = FieldManager::$plugin->getExport()->export([$matrix->id]);
     $entryTypes = $export[0]['settings']['entryTypes'];
@@ -67,10 +70,11 @@ it('exports Matrix entry types with their layout but not their nested field defi
     }
 
     expect($entryTypes)->toHaveCount(2)
-        ->and(array_keys($entryTypes[0]))->toBe(['name', 'handle', 'fieldLayout'])
+        ->and(array_keys($entryTypes[0]))->toBe(['name', 'handle', 'fieldLayout', 'uid', 'settings'])
         ->and($exportedUids)->toBe($nestedUids)
-        // Known gap FM-BUG-002: nested fields are referenced by UID only and never exported.
-        ->and(json_encode($export))->not->toContain('"Caption"');
+        // Without `$includeNestedFields`, nested fields are referenced by UID only.
+        ->and(json_encode($export))->not->toContain('"Caption"')
+        ->and(json_encode(FieldManager::$plugin->getExport()->export([$matrix->id], true)))->toContain('"Caption"');
 });
 
 it('keeps the Matrix export shape stable', function() {

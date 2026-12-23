@@ -1,6 +1,8 @@
 {% extends '_layouts/cp' %}
 
-{% requireAdmin %}
+{# Admins can view Field Manager where admin changes are off; screens that change fields add their own check. #}
+{% requireAdmin false %}
+{% set canMakeChanges = craft.app.config.general.allowAdminChanges %}
 
 {% do view.registerAssetBundle('verbb\\fieldmanager\\web\\assets\\cp\\FieldManagerAsset') %}
 
@@ -13,13 +15,13 @@
     {% set title = 'Field Manager' %}
 {% endif %}
 
-{% set tabs = tabs ?? {
-    fields: { label: 'Fields' | t('field-manager'), url: url('field-manager') },
-    import: { label: 'Import' | t('field-manager'), url: url('field-manager/import') },
-    audit: { label: 'Audit' | t('field-manager'), url: url('field-manager/audit') },
-} %}
-
 {% block content %}
+    {# Where admin changes are off, each page says what's still worth doing there. #}
+    {% if not canMakeChanges %}
+        {% do view.registerAssetBundle('verbb\\fieldmanager\\web\\assets\\cp\\PluginKitAsset') %}
+        <pk-alert variant="info" class="field-manager-read-only">{{ readOnlyNotice ?? ('Admin changes are off here, so fields can be viewed and exported but not changed. Fill rates count this site’s live content, so Health’s checks are most accurate here.' | t('field-manager')) }}</pk-alert>
+    {% endif %}
+
     {% block blockContent %}
 
     {% endblock %}

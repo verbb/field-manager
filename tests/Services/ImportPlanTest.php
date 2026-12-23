@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+use craft\fields\Matrix;
+use craft\fields\PlainText;
+use Tests\Support\Fixtures;
+use verbb\fieldmanager\FieldManager;
+use verbb\fieldmanager\models\ImportPlanItem;
+
+/*
+ * The 4.2 import engine: compare an export with this install, review a plan, then apply it.
+ */
+
+function planFor(array $fieldIds, bool $nested = true): \verbb\fieldmanager\models\ImportPlan
+{
+    $import = FieldManager::$plugin->getImport();
+    $json = json_encode(FieldManager::$plugin->getExport()->export($fieldIds, $nested));
+
+    return $import->createPlan($import->getData($json));
+}
+
+/**
+ * Deletes fields (Matrix fields first) so the export can be imported as if into another install.
+ */
+function forgetFields(array $fields): void
+{
+    $service = Craft::$app->getFields();
+    usort($fields, fn($a, $b) => ($b instanceof Matrix) <=> ($a instanceof Matrix));
+
+    foreach ($fields as $field) {
+        $service->deleteField($field);
+    }
+
+    $service->refreshFields();
+}
+
+it('marks a field from this install as unchanged and keeps it by default', function() {
+    $field = Fixtures::plainText();
+    $item = planFor([$field->id])->items[0];
+
+    expect($item->status)->toBe(ImportPlanItem::STATUS_UNCHANGED)
+        ->and($item->matchedBy)->toBe('uid')
+        ->and($item->existingFieldId)->toBe($field->id)
+        ->and($item->getDefaultAction())->toBe(ImportPlanItem::ACTION_MAP);
+});
+
+it('creates a copy of a field this install already has, under a free handle', function() {
+    $field = Fixtures::plainText();
+    $import = FieldManager::$plugin->getImport();
+    $plan = planFor([$field->id]);
+    $item = $plan->items[0];
+
+    expect($item->actions)->toContain(ImportPlanItem::ACTION_CREATE)
+        ->and($item->suggestedHandle)->not->toBe($field->handle);
+
+    $result = $import->applyPlan($plan, [$item->key => ['action' => ImportPlanItem::ACTION_CREATE, 'name' => 'Copy of ' . $field->name]]);
+    Craft::$app->getFields()->refreshFields();
+    $copy = Craft::$app->getFields()->getFieldByHandle($item->suggestedHandle);
+
+    expect($result->getIsSuccessful())->toBeTrue()
+        ->and($copy?->name)->toBe('Copy of ' . $field->name)
+        ->and($copy?->uid)->not->toBe($field->uid)
+        ->and(Craft::$app->getFields()->getFieldById($field->id)?->handle)->toBe($field->handle);
+});
+
+it('names the settings that differ from the matching field (#14)', function() {
+    $field = Fixtures::plainText(['charLimit' => 50, 'instructions' => 'Old']);
+    $import = FieldManager::$plugin->getImport();
+    $data = $import->getData(json_encode(FieldManager::$plugin->getExport()->export([$field->id])));
+    $data[0]['settings']['charLimit'] = 80;
+    $data[0]['instructions'] = 'New';
+
+    $item = $import->createPlan($data)->items[0];
+
+    expect($item->status)->toBe(ImportPlanItem::STATUS_CHANGED)
+        ->and($item->changes)->toContain('charLimit')->toContain('instructions')
+        ->and($item->actions)->toContain(ImportPlanItem::ACTION_UPDATE);
+});
+
+it('records both values of each changed setting for the plan’s comparison', function() {
+    $field = Fixtures::plainText(['charLimit' => 50, 'instructions' => 'Old']);
+    $import = FieldManager::$plugin->getImport();
+    $data = $import->getData(json_encode(FieldManager::$plugin->getExport()->export([$field->id])));
+    $data[0]['settings']['charLimit'] = 80;
+    $data[0]['instructions'] = 'New';
+
+    $diff = collect($import->createPlan($data)->items[0]->diff)->keyBy('setting');
+
+    expect($diff['charLimit'])->toBe(['setting' => 'charLimit', 'here' => '50', 'file' => '80'])
+        ->and($diff['instructions'])->toBe(['setting' => 'instructions', 'here' => 'Old', 'file' => 'New']);
+});
+
+it('updates an existing field in place when asked (#14)', function() {
+    $field = Fixtures::plainText(['charLimit' => 50]);
+    $import = FieldManager::$plugin->getImport();
+    $data = $import->getData(json_encode(FieldManager::$plugin->getExport()->export([$field->id])));
+    $data[0]['settings']['charLimit'] = 80;
+    $plan = $import->createPlan($data);
+
+    $result = $import->applyPlan($plan, [$plan->items[0]->key => ['action' => ImportPlanItem::ACTION_UPDATE]]);
+    Craft::$app->getFields()->refreshFields();
+    $updated = Craft::$app->getFields()->getFieldById($field->id);
+
+    expect($result->getIsSuccessful())->toBeTrue()
+        ->and($result->countByAction(ImportPlanItem::ACTION_UPDATE))->toBe(1)
+        ->and($updated->uid)->toBe($field->uid)
+        ->and($updated->charLimit)->toBe(80);
+});
+
+it('treats a different field with the same handle as a conflict and suggests a free handle', function() {
+    $existing = Fixtures::plainText(['handle' => 'clash' . Fixtures::suffix()]);
+    $import = FieldManager::$plugin->getImport();
+
+    $plan = $import->createPlan([[
+        'name' => 'Incoming', 'handle' => $existing->handle, 'type' => PlainText::class, 'settings' => [],
+        'uid' => \craft\helpers\StringHelper::UUID(),
+    ]]);
+    $item = $plan->items[0];
+
+    expect($item->status)->toBe(ImportPlanItem::STATUS_CONFLICT)
+        ->and($item->matchedBy)->toBe('handle')
+        ->and($item->suggestedHandle)->toBe($existing->handle . '2');
+
+    $result = $import->applyPlan($plan);
+    Craft::$app->getFields()->refreshFields();
+
+    expect($result->applied[$item->key]['handle'])->toBe($existing->handle . '2')
+        ->and(Craft::$app->getFields()->getFieldById($existing->id)->name)->not->toBe('Incoming');
+});
+
+it('blocks fields that cannot be imported', function() {
+    $plan = FieldManager::$plugin->getImport()->createPlan([['name' => 'Old', 'handle' => 'old', 'type' => 'PlainText']]);
+
+    expect($plan->items[0]->status)->toBe(ImportPlanItem::STATUS_BLOCKED)
+        ->and($plan->items[0]->actions)->toBe([ImportPlanItem::ACTION_SKIP]);
+});
+
+it('exports the fields that a Matrix field’s entry types use before the Matrix field', function() {
+    $matrix = Fixtures::matrix();
+    $export = FieldManager::$plugin->getExport()->export([$matrix->id], true);
+
+    expect($export)->toHaveCount(4)
+        ->and(end($export)['handle'])->toBe($matrix->handle)
+        ->and(array_column($export, 'uid'))->toContain($matrix->uid);
+});
+
+it('imports a Matrix field into another install with its nested fields and layouts (FM-BUG-002, #89)', function() {
+    $matrix = Fixtures::matrix();
+    $originalLayouts = [];
+    foreach ($matrix->getEntryTypes() as $entryType) {
+        $originalLayouts[$entryType->name] = array_map(fn($f) => $f->handle, $entryType->getFieldLayout()->getCustomFields());
+    }
+
+    $import = FieldManager::$plugin->getImport();
+    $data = $import->getData(json_encode(FieldManager::$plugin->getExport()->export([$matrix->id], true)));
+
+    // The other install has neither the Matrix field, its nested fields, nor its entry types.
+    $nested = [];
+    foreach ($matrix->getEntryTypes() as $entryType) {
+        foreach ($entryType->getFieldLayout()->getCustomFields() as $field) {
+            $nested[$field->id] = $field;
+        }
+    }
+    $entryTypes = $matrix->getEntryTypes();
+    forgetFields([$matrix, ...array_values($nested)]);
+    foreach ($entryTypes as $entryType) {
+        Craft::$app->getEntries()->deleteEntryType($entryType);
+    }
+
+    $plan = $import->createPlan($data);
+
+    expect(array_column(array_map(fn($i) => ['s' => $i->status], $plan->items), 's'))->each->toBe(ImportPlanItem::STATUS_NEW)
+        ->and(end($plan->items)->handle)->toBe($matrix->handle);
+
+    $result = $import->applyPlan($plan);
+    Craft::$app->getFields()->refreshFields();
+    $imported = Craft::$app->getFields()->getFieldByHandle($matrix->handle);
+
+    expect($result->getIsSuccessful())->toBeTrue()
+        ->and($result->warnings)->toBe([])
+        ->and($imported)->toBeInstanceOf(Matrix::class);
+
+    foreach ($imported->getEntryTypes() as $entryType) {
+        expect(array_map(fn($f) => $f->handle, $entryType->getFieldLayout()->getCustomFields()))->toBe($originalLayouts[$entryType->name]);
+    }
+});
+
+it('carries entry type settings through an export and import', function() {
+    $text = Fixtures::plainText();
+    $entryType = Fixtures::entryType('Settings Carrier', [$text], ['hasTitleField' => false, 'titleFormat' => '{id}', 'description' => 'Carried']);
+    $matrix = Fixtures::field(Matrix::class, ['entryTypes' => [$entryType]]);
+    $import = FieldManager::$plugin->getImport();
+    $data = $import->getData(json_encode(FieldManager::$plugin->getExport()->export([$matrix->id], true)));
+
+    forgetFields([$matrix, $text]);
+    Craft::$app->getEntries()->deleteEntryType($entryType);
+
+    $import->applyPlan($import->createPlan($data));
+    $copy = Craft::$app->getFields()->getFieldByHandle($matrix->handle)->getEntryTypes()[0];
+
+    expect($copy->hasTitleField)->toBeFalse()
+        ->and($copy->titleFormat)->toBe('{id}')
+        ->and($copy->description)->toBe('Carried');
+});
+
+it('refuses to apply a plan when the fields it relies on have changed', function() {
+    $field = Fixtures::plainText(['charLimit' => 10]);
+    $import = FieldManager::$plugin->getImport();
+    $plan = planFor([$field->id]);
+
+    $field->charLimit = 20;
+    Craft::$app->getFields()->saveField($field);
+
+    $result = $import->applyPlan($plan);
+
+    expect($result->error)->toContain('changed after the import was prepared');
+});
+
+it('refuses an action the plan does not offer for a field', function() {
+    $field = Fixtures::plainText();
+    $import = FieldManager::$plugin->getImport();
+    $plan = planFor([$field->id]);
+
+    $result = $import->applyPlan($plan, [$plan->items[0]->key => ['action' => ImportPlanItem::ACTION_UPDATE]]);
+
+    expect($result->failed)->toHaveKey($plan->items[0]->key);
+});
+
+it('lists nested layout fields that are in the same import as present', function() {
+    $matrix = Fixtures::matrix();
+    $item = array_values(array_filter(planFor([$matrix->id])->items, fn($i) => $i->type === Matrix::class))[0];
+    $rows = array_merge(...array_map(fn($n) => $n['rows'], $item->nested));
+
+    expect(array_column($rows, 'missing'))->each->toBeFalse();
+});

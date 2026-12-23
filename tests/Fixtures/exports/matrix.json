@@ -77,6 +77,22 @@
                         "cardView": [],
                         "thumbFieldKey": null,
                         "cardThumbAlignment": "end"
+                    },
+                    "uid": "<uid:6>",
+                    "settings": {
+                        "description": null,
+                        "icon": null,
+                        "color": null,
+                        "uiLabelFormat": "{title}",
+                        "hasTitleField": false,
+                        "titleTranslationMethod": "site",
+                        "titleTranslationKeyFormat": null,
+                        "titleFormat": null,
+                        "allowLineBreaksInTitles": false,
+                        "showSlugField": true,
+                        "slugTranslationMethod": "site",
+                        "slugTranslationKeyFormat": null,
+                        "showStatusField": true
                     }
                 },
                 {
@@ -86,7 +102,7 @@
                         "tabs": [
                             {
                                 "name": "Content",
-                                "uid": "<uid:6>",
+                                "uid": "<uid:7>",
                                 "userCondition": null,
                                 "elementCondition": null,
                                 "elements": [
@@ -101,10 +117,10 @@
                                         "required": false,
                                         "width": 100,
                                         "dateAdded": null,
-                                        "uid": "<uid:7>",
+                                        "uid": "<uid:8>",
                                         "userCondition": null,
                                         "elementCondition": null,
-                                        "fieldUid": "<uid:8>",
+                                        "fieldUid": "<uid:9>",
                                         "editCondition": null,
                                         "elementEditCondition": null
                                     },
@@ -119,7 +135,7 @@
                                         "required": false,
                                         "width": 100,
                                         "dateAdded": null,
-                                        "uid": "<uid:9>",
+                                        "uid": "<uid:10>",
                                         "userCondition": null,
                                         "elementCondition": null,
                                         "fieldUid": "<uid:3>",
@@ -133,9 +149,31 @@
                         "cardView": [],
                         "thumbFieldKey": null,
                         "cardThumbAlignment": "end"
+                    },
+                    "uid": "<uid:11>",
+                    "settings": {
+                        "description": null,
+                        "icon": null,
+                        "color": null,
+                        "uiLabelFormat": "{title}",
+                        "hasTitleField": false,
+                        "titleTranslationMethod": "site",
+                        "titleTranslationKeyFormat": null,
+                        "titleFormat": null,
+                        "allowLineBreaksInTitles": false,
+                        "showSlugField": true,
+                        "slugTranslationMethod": "site",
+                        "slugTranslationKeyFormat": null,
+                        "showStatusField": true
                     }
                 }
             ]
+        },
+        "uid": "<uid:12>",
+        "_fieldManager": {
+            "formatVersion": 2,
+            "craftVersion": "<craftVersion>",
+            "pluginVersion": "<pluginVersion>"
         }
     }
 ]

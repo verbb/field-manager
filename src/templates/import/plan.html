@@ -1,0 +1,251 @@
+{% extends 'field-manager/_layouts' %}
+{% requireAdmin %}
+{% import '_includes/forms' as forms %}
+{% import 'field-manager/import/_macros' as planMacros %}
+
+{% set crumbs = [
+    { label: 'Field Manager' | t('field-manager'), url: url('field-manager') },
+    { label: 'Import' | t('field-manager'), url: url('field-manager/import') },
+] %}
+
+{% set title = 'Import' | t('field-manager') %}
+{% set selectedSubnavItem = 'import' %}
+{% set fullPageForm = true %}
+
+{# The wizard's own buttons move through the steps, so the page has no Save button, and it fills the pane edge to edge. #}
+{% set bodyClass = (bodyClass ?? [])|explodeClass|push('field-manager-flush-content') %}
+{% set hidePluginFooter = true %}
+
+{% do view.registerAssetBundle('verbb\\fieldmanager\\web\\assets\\cp\\AppAsset') %}
+
+{% set statusLabels = {
+    conflict: { label: 'Handle in Use' | t('field-manager'), badge: 'error' },
+    changed: { label: 'Different Here' | t('field-manager'), badge: 'warning' },
+    new: { label: 'New' | t('field-manager'), badge: 'success' },
+    unchanged: { label: 'Same as Here' | t('field-manager'), badge: null },
+    blocked: { label: 'Can’t Import' | t('field-manager'), badge: 'error' },
+} %}
+
+{% set statusCounts = {
+    conflict: '{count, plural, =1{# handle in use} other{# handles in use}}',
+    changed: '{count} different here',
+    new: '{count} new',
+    unchanged: '{count} same as here',
+    blocked: '{count} can’t import',
+} %}
+
+{% set statusDescriptions = {
+    conflict: 'A different field on this site already has the handle.' | t('field-manager'),
+    changed: 'This site has the field, with different settings. It’s kept as it is unless you choose to update it, which replaces its settings and keeps its content.' | t('field-manager'),
+    new: 'Not on this site yet.' | t('field-manager'),
+    unchanged: 'This site has the field, with the same settings.' | t('field-manager'),
+    blocked: 'These fields can’t be imported into this site.' | t('field-manager'),
+} %}
+
+{% set actionLabels = {
+    create: 'Create a new field' | t('field-manager'),
+    update: 'Update the existing field' | t('field-manager'),
+    map: 'Keep the existing field' | t('field-manager'),
+    skip: 'Don’t import' | t('field-manager'),
+} %}
+
+{% block actionButton %}{% endblock %}
+
+{% block blockContent %}
+
+<input type="hidden" name="action" value="field-manager/base/apply-import">
+<input type="hidden" name="data" value="{{ json }}">
+<input type="hidden" name="hash" value="{{ plan.hash }}">
+{% if fileName %}<input type="hidden" name="fileName" value="{{ fileName }}">{% endif %}
+{% if importId ?? null %}<input type="hidden" name="importId" value="{{ importId }}">{% endif %}
+
+{% set counts = plan.getCounts() %}
+{% set creating = plan.items | filter(item => item.getDefaultAction() == 'create') | length %}
+{% set updating = plan.items | filter(item => item.getDefaultAction() == 'update') | length %}
+
+{# Where the file came from, shown under Choose a File in the wizard's rail. #}
+{% set fileSummary = [fileName ?? 'Pasted JSON' | t('field-manager')]
+    | merge(source ? ['Craft ' ~ (source.craftVersion ?? '?'), 'Field Manager ' ~ (source.pluginVersion ?? '?')] : [])
+    | join(' · ') %}
+
+{% embed 'field-manager/import/_wizard' with {
+    current: 'review',
+    importId: importId ?? null,
+    fileSummary: fileSummary,
+    reviewNextLabel: planMacros.button(creating + updating) ~ '',
+} %}
+{% block review %}
+    {% import '_includes/forms' as forms %}
+    {% import 'field-manager/import/_macros' as planMacros %}
+
+    <div id="field-manager-plan" class="field-manager-plan" data-field-manager-plan>
+        <div class="field-manager-plan-summary">
+            {% for status in ['conflict', 'changed', 'new', 'unchanged', 'blocked'] %}
+                {% if counts[status] ?? 0 %}
+                    <span class="field-manager-badge{{ statusLabels[status].badge ? ' field-manager-badge-' ~ statusLabels[status].badge }}">{{ statusCounts[status] | t('field-manager', { count: counts[status] }) }}</span>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        {# Grouped by status, worst first. Fields are still imported in dependency order, whatever order they're shown in. #}
+        {% for status in ['conflict', 'changed', 'new', 'unchanged', 'blocked'] %}
+            {% set items = plan.items | filter(item => item.status == status) %}
+
+            {% if items %}
+                <section class="field-manager-plan-group" data-plan-group="{{ status }}">
+                    <h3>{{ statusLabels[status].label }} <span class="field-manager-muted">· {{ statusDescriptions[status] }}</span></h3>
+
+                    <table class="field-manager-plan-table">
+                        <colgroup>
+                            <col class="field-manager-plan-col-lead">
+                            <col class="field-manager-plan-col-field">
+                            <col>
+                            <col class="field-manager-plan-col-action">
+                        </colgroup>
+                        <thead class="visually-hidden">
+                            <tr>
+                                <th scope="col">{{ 'Differences' | t('field-manager') }}</th>
+                                <th scope="col">{{ 'Field' | t('field-manager') }}</th>
+                                <th scope="col">{{ 'Details' | t('field-manager') }}</th>
+                                <th scope="col">{{ 'Import' | t('field-manager') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                                {% namespace 'decisions[' ~ item.key ~ ']' %}
+                                    <tr
+                                        data-plan-item="{{ item.key }}"
+                                        data-status="{{ item.status }}"
+                                        data-source-uid="{{ item.sourceUid }}"
+                                        data-dependencies="{{ item.dependencies | json_encode }}"
+                                        data-name="{{ item.name }}"
+                                    >
+                                        <td class="field-manager-plan-lead">
+                                            {% if item.diff %}
+                                                <button type="button" class="field-manager-plan-diff-toggle" aria-expanded="false" data-diff-toggle="{{ item.key }}" aria-label="{{ '{count, plural, =1{# setting differs} other{# settings differ}}' | t('field-manager', { count: item.diff | length }) }}">{{ iconSvg('chevron-right') }}</button>
+                                            {% else %}
+                                                <span class="cp-icon small" aria-hidden="true">{{ (icons[item.key] ?? '') | raw }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <th scope="row" class="field-manager-plan-field">
+                                            {% if 'create' in item.actions %}
+                                                {# New fields can be renamed here, and a handle in use needs a new one. A field this site
+                                                   already has only needs a name and handle when it's created as a copy beside it. #}
+                                                {% set renaming = item.status in ['new', 'conflict'] %}
+                                                {% if not renaming %}
+                                                    <div class="field-manager-plan-name" data-plan-label>{{ item.name }} <span class="field-manager-handle">{{ item.handle }}</span></div>
+                                                {% endif %}
+                                                <div class="field-manager-plan-names" data-plan-names{{ not renaming ? ' hidden' }}>
+                                                    {{ forms.text({ name: 'name', value: item.name, disabled: not renaming, inputAttributes: { aria: { label: 'Name' | t('app') } } }) }}
+                                                    {{ forms.text({ name: 'handle', class: 'code', value: item.suggestedHandle ?? item.handle, disabled: not renaming, inputAttributes: { aria: { label: 'Handle' | t('app') } } }) }}
+                                                </div>
+                                            {% else %}
+                                                <div class="field-manager-plan-name">{{ item.name }} <span class="field-manager-handle">{{ item.handle }}</span></div>
+                                            {% endif %}
+                                            <div class="field-manager-plan-note">
+                                                {{ item.typeName }}
+                                                {% if item.diff %} · {{ '{count, plural, =1{# difference} other{# differences}}' | t('field-manager', { count: item.diff | length }) }}{% endif %}
+                                            </div>
+                                        </th>
+                                        <td class="field-manager-plan-details">
+                                            {% if item.issue %}
+                                                <p class="error">{{ item.issue }}</p>
+                                            {% elseif item.status == 'conflict' %}
+                                                <p>{{ 'Used by “{name}”. Choose a new handle, or keep or update that field.' | t('field-manager', { name: item.existingFieldName }) }}</p>
+                                            {% endif %}
+
+                                            {% if item.strippedSettings %}
+                                                <p>{{ 'Left out of the export because they looked like credentials: {settings}. Set them on this site after importing.' | t('field-manager', { settings: item.strippedSettings | join(', ') }) }}</p>
+                                            {% endif %}
+
+                                            {% if item.code %}
+                                                <div class="field-manager-plan-code">
+                                                    <p class="warning">{{ 'Includes code that would run on this site:' | t('field-manager') }}</p>
+                                                    {% for code in item.code %}
+                                                        <p>{{ code.label }}</p>
+                                                        <pre><code>{{ code.code }}</code></pre>
+                                                    {% endfor %}
+                                                </div>
+                                            {% endif %}
+
+                                            <p class="warning" data-dependency-warning hidden></p>
+                                        </td>
+                                        <td class="field-manager-plan-action">
+                                            {% if item.actions | length < 2 %}
+                                                {# Nothing to choose, so nothing is posted and the import does the only thing it can. #}
+                                                <span class="field-manager-muted">{{ item.status == 'unchanged' ? 'Nothing to do' | t('field-manager') : (item.status == 'blocked' ? 'Skipped' | t('field-manager') : actionLabels[item.getDefaultAction()]) }}</span>
+                                            {% else %}
+                                                {% set options = [] %}
+                                                {% for action in item.actions %}
+                                                    {% set options = options | merge([{ label: actionLabels[action], value: action }]) %}
+                                                {% endfor %}
+
+                                                {{ forms.select({
+                                                    name: 'action',
+                                                    options: options,
+                                                    value: item.getDefaultAction(),
+                                                    inputAttributes: { aria: { label: 'What to do with “{name}”' | t('field-manager', { name: item.name }) } },
+                                                }) }}
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+
+                                    {% if item.diff %}
+                                        <tr class="field-manager-plan-diff" data-diff="{{ item.key }}" hidden>
+                                            <td></td>
+                                            <td colspan="3">
+                                                <table class="field-manager-diff">
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">{{ 'Setting' | t('field-manager') }}</th>
+                                                            <th scope="col">{{ 'This Site' | t('field-manager') }}</th>
+                                                            <th scope="col">{{ 'In the File' | t('field-manager') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {% for change in item.diff %}
+                                                            <tr>
+                                                                <th scope="row"><code>{{ change.setting }}</code></th>
+                                                                <td>{% if change.here is not same as('') %}<span class="field-manager-diff-was">{{ change.here }}</span>{% else %}<span class="field-manager-muted">{{ 'None' | t('app') }}</span>{% endif %}</td>
+                                                                <td>{% if change.file is not same as('') %}<span class="field-manager-diff-now">{{ change.file }}</span>{% else %}<span class="field-manager-muted">{{ 'None' | t('app') }}</span>{% endif %}</td>
+                                                            </tr>
+                                                        {% endfor %}
+                                                    </tbody>
+                                                </table>
+                                            </td>
+                                        </tr>
+                                    {% endif %}
+
+                                    {% for nested in item.nested %}
+                                        {{ planMacros.nested(nested) }}
+                                    {% endfor %}
+                                {% endnamespace %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </section>
+            {% endif %}
+        {% endfor %}
+
+        {% if plan.getHasCode() %}
+            <div class="field-manager-plan-confirm">
+                <pk-alert variant="warning">{{ 'Some fields in this import include JavaScript, CSS, Twig or templates that would run on this site. Only import code from a site you trust.' | t('field-manager') }}</pk-alert>
+
+                {{ forms.checkboxField({
+                    label: 'I’ve checked the code in this import and trust where it came from' | t('field-manager'),
+                    name: 'allowCode',
+                    id: 'allowCode',
+                }) }}
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}
+
+{# What the choices add up to, beside Back in the wizard's footer. The plan's script keeps it and the Import button up to date. #}
+{% block footerStart %}
+    {% import 'field-manager/import/_macros' as planMacros %}
+    <span slot="footer-start" class="field-manager-wizard-note" data-plan-total>{{ planMacros.total(creating, updating) }}</span>
+{% endblock %}
+{% endembed %}
+
+{% endblock %}

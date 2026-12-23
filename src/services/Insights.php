@@ -62,7 +62,7 @@ class Insights extends Component
             ],
             self::CHECK_DUPLICATES => [
                 'label' => Craft::t('field-manager', 'Duplicate fields'),
-                'description' => Craft::t('field-manager', 'Fields of the same type with the same settings, often left by a Craft 4 upgrade.'),
+                'description' => Craft::t('field-manager', 'Fields of the same type with the same settings.'),
             ],
             self::CHECK_MISSING_TYPE => [
                 'label' => Craft::t('field-manager', 'Missing field types'),

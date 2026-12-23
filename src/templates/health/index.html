@@ -86,8 +86,10 @@
                     {% for check in waiting %}
                         <li>
                             <span class="field-manager-check-icon field-manager-check-icon-small field-manager-check-off" aria-hidden="true">{{ iconSvg('clock') }}</span>
-                            <span>{{ check.label }}</span>
-                            <span class="field-manager-muted flex-grow">{{ check.description }}</span>
+                            <span class="field-manager-check-text">
+                                <span>{{ check.label }}</span>
+                                <span class="field-manager-muted">{{ check.description }}</span>
+                            </span>
                             {% if canMakeChanges %}<button type="button" class="btn small field-manager-btn-quiet" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off' | t('field-manager') }}</button>{% endif %}
                         </li>
                     {% endfor %}
@@ -279,8 +281,10 @@
                     {% for check in passed %}
                         <li>
                             <span class="field-manager-check-icon field-manager-check-icon-small field-manager-check-passed" aria-hidden="true">{{ iconSvg('check') }}</span>
-                            <span>{{ check.label }}</span>
-                            <span class="field-manager-muted flex-grow">{{ 'None found' | t('field-manager') }}</span>
+                            <span class="field-manager-check-text">
+                                <span>{{ check.label }}</span>
+                                <span class="field-manager-muted">{{ 'None found' | t('field-manager') }}</span>
+                            </span>
                             {% if canMakeChanges %}<button type="button" class="btn small field-manager-btn-quiet" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off' | t('field-manager') }}</button>{% endif %}
                         </li>
                     {% endfor %}
@@ -295,8 +299,10 @@
                     {% for check in disabled %}
                         <li>
                             <span class="field-manager-check-icon field-manager-check-icon-small field-manager-check-off" aria-hidden="true">{{ iconSvg('ban') }}</span>
-                            <span>{{ check.label }}</span>
-                            <span class="field-manager-muted flex-grow">{{ check.description }}</span>
+                            <span class="field-manager-check-text">
+                                <span>{{ check.label }}</span>
+                                <span class="field-manager-muted">{{ check.description }}</span>
+                            </span>
                             {% if canMakeChanges %}<button type="button" class="btn small" data-check-toggle="{{ check.handle }}" data-enabled="1">{{ 'Turn on' | t('field-manager') }}</button>{% endif %}
                         </li>
                     {% endfor %}

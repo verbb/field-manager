@@ -965,8 +965,19 @@ body.ltr .rightalign {
     white-space: nowrap;
 }
 
+.field-manager-check-table .field-manager-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.field-manager-check-table .field-manager-tag-dot {
+    flex: none;
+    margin: 0;
+}
+
 .field-manager-check-table .field-manager-tag + .field-manager-tag {
-    margin-inline-start: 4px;
+    margin-inline-start: 8px;
 }
 
 .field-manager-check-footer {
@@ -1057,6 +1068,15 @@ body.ltr .rightalign {
 .field-manager-check-list li + li,
 .field-manager-fill-rates-checks li + li {
     border-top: 1px solid var(--hairline-color, #e3e8ef);
+}
+
+/* The description is smaller than the label, so they line up on their baselines. */
+.field-manager-check-text {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
 }
 
 .field-manager-check-list li .field-manager-muted,

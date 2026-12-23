@@ -128,7 +128,7 @@ return [
   'Fields never filled in' => 'Fields never filled in',
   'Fields no field layout uses. Your templates might still refer to them.' => 'Fields no field layout uses. Your templates might still refer to them.',
   'Fields not in any layout' => 'Fields not in any layout',
-  'Fields of the same type with the same settings, often left by a Craft 4 upgrade.' => 'Fields of the same type with the same settings, often left by a Craft 4 upgrade.',
+  'Fields of the same type with the same settings.' => 'Fields of the same type with the same settings.',
   'Fields on this site changed after the import was prepared. Review the import again.' => 'Fields on this site changed after the import was prepared. Review the import again.',
   'Fields updated.' => 'Fields updated.',
   'Fields used' => 'Fields used',

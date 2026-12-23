@@ -1,0 +1,92 @@
+{% extends 'field-manager/_layouts' %}
+{% requireAdmin %}
+
+{% set crumbs = [
+    { label: 'Field Manager' | t('field-manager'), url: url('field-manager') },
+    { label: 'Import' | t('field-manager'), url: url('field-manager/import') },
+] %}
+
+{% set title = 'Import' | t('field-manager') %}
+{% set selectedSubnavItem = 'import' %}
+{# The wizard fills the pane edge to edge, and its last step has no footer, so the page has no Save button. #}
+{% set bodyClass = (bodyClass ?? [])|explodeClass|push('field-manager-flush-content') %}
+{% set hidePluginFooter = true %}
+
+{% do view.registerAssetBundle('verbb\\fieldmanager\\web\\assets\\cp\\AppAsset') %}
+
+{% set actionLabels = {
+    create: 'Created' | t('field-manager'),
+    update: 'Updated' | t('field-manager'),
+    map: 'Kept the existing field' | t('field-manager'),
+    skip: 'Not imported' | t('field-manager'),
+} %}
+
+{% block actionButton %}{% endblock %}
+
+{% block blockContent %}
+
+{% embed 'field-manager/import/_wizard' with {
+    current: 'done',
+    importId: importId ?? null,
+    importDone: not result.failed,
+    fileSummary: fileName ?? 'Pasted JSON' | t('field-manager'),
+    reviewSummary: '{created} created · {updated} updated' | t('field-manager', { created: result.countByAction('create'), updated: result.countByAction('update') }),
+} %}
+{% block done %}
+    <div class="field-manager-import-alerts">
+        {% if result.failed %}
+            <pk-alert variant="danger">{{ '{count, plural, =1{# field} other{# fields}} couldn’t be imported. The others were imported as listed.' | t('field-manager', { count: result.failed | length }) }}</pk-alert>
+        {% else %}
+            <pk-alert variant="success">{{ 'Import complete.' | t('field-manager') }}</pk-alert>
+        {% endif %}
+
+        {% for warning in result.warnings %}
+            <pk-alert variant="warning">{{ warning }}</pk-alert>
+        {% endfor %}
+    </div>
+
+    <table id="field-manager-import-result" class="data fullwidth field-manager-table">
+        <thead>
+            <tr>
+                <th scope="col">{{ 'Field' | t('field-manager') }}</th>
+                <th scope="col">{{ 'Handle' | t('field-manager') }}</th>
+                <th scope="col">{{ 'Result' | t('field-manager') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in plan.items %}
+                {% set applied = result.applied[item.key] ?? null %}
+                {% set failed = result.failed[item.key] ?? null %}
+
+                <tr data-result-item="{{ item.key }}">
+                    <th scope="row">
+                        {% set name = applied.name ?? item.name %}
+                        {% if applied and applied.fieldId %}
+                            <a href="{{ url('settings/fields/edit/' ~ applied.fieldId) }}">{{ name }}</a>
+                        {% else %}
+                            {{ name }}
+                        {% endif %}
+                    </th>
+                    <td><code>{{ applied.handle ?? item.handle }}</code></td>
+                    <td>
+                        {% if failed %}
+                            <ul class="errors">
+                                {% for message in failed %}<li>{{ message }}</li>{% endfor %}
+                            </ul>
+                        {% else %}
+                            {{ actionLabels[applied.action] ?? '' }}
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="buttons">
+        <a href="{{ url('field-manager') }}" class="btn submit">{{ 'Back to fields' | t('field-manager') }}</a>
+        <a href="{{ url('field-manager/import') }}" class="btn">{{ 'Import another file' | t('field-manager') }}</a>
+    </div>
+{% endblock %}
+{% endembed %}
+
+{% endblock %}

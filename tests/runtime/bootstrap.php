@@ -37,5 +37,6 @@ define('CRAFT_VENDOR_PATH', $appRoot . '/vendor');
 define('CRAFT_CONFIG_PATH', $appRoot . '/config');
 define('CRAFT_STORAGE_PATH', $appRoot . '/storage');
 define('CRAFT_RUNTIME_PATH', CRAFT_STORAGE_PATH . '/runtime');
-define('CRAFT_WEB_ROOT', $appRoot . '/web');
+// The DDEV docroot, so CP resources published here are what the browser tests load.
+define('CRAFT_WEB_ROOT', __DIR__ . '/web');
 require_once CRAFT_VENDOR_PATH . '/autoload.php';

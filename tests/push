@@ -16,13 +16,20 @@ integration() {
     run_integration --fail-on-skipped
 }
 
+browser() {
+    npx --no-install playwright install --with-deps chromium
+    # Provisions its own clean app through `ddev test --task=browser`, then runs Playwright against it.
+    node tests/browser-cp/run.mjs
+}
+
 case "${1:-all}" in
     all)
         minimum
         frontend
         start_runtime
         integration
+        browser
         ;;
-    minimum|frontend|integration) "$1" ;;
+    minimum|frontend|integration|browser) "$1" ;;
     *) echo "Unknown push check: $1" >&2; exit 2 ;;
 esac

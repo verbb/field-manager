@@ -16,6 +16,12 @@
             "initialRows": 6,
             "charLimit": 140,
             "byteLimit": null
+        },
+        "uid": "<uid:1>",
+        "_fieldManager": {
+            "formatVersion": 2,
+            "craftVersion": "<craftVersion>",
+            "pluginVersion": "<pluginVersion>"
         }
     }
 ]

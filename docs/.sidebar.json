@@ -5,14 +5,27 @@
         "children": [
             "get-started/installation-setup",
             "get-started/requirements",
-            "get-started/configuration"
+            "get-started/configuration",
+            "get-started/privacy-data"
         ]
     },
     {
         "title": "Feature Tour",
         "collapsable": false,
         "children": [
-            "feature-tour/field-manager"
+            "feature-tour/fields",
+            "feature-tour/cloning",
+            "feature-tour/exporting-importing",
+            "feature-tour/health"
+        ]
+    },
+    {
+        "title": "Developers",
+        "collapsable": false,
+        "children": [
+            "developers/events",
+            "developers/custom-field-handlers",
+            "developers/console-commands"
         ]
     }
 ]

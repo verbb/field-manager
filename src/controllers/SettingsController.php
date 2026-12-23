@@ -1,8 +1,41 @@
 <?php
 namespace verbb\fieldmanager\controllers;
 
+use verbb\fieldmanager\FieldManager;
+
 use verbb\base\controllers\SettingsController as BaseSettingsController;
 
 class SettingsController extends BaseSettingsController
 {
+    // Protected Methods
+    // =========================================================================
+
+    /**
+     * The Tags page posts its table as `tagRows`. Rows keyed `t0`, `t1` and so on are the tags it listed, in order,
+     * so renames and deletions can be carried over to the fields that have them.
+     */
+    protected function prepareSubmittedSettings(array $settings): array
+    {
+        if (!array_key_exists('tagRows', $settings)) {
+            return $settings;
+        }
+
+        $tags = FieldManager::$plugin->getTags();
+        $listed = array_column($tags->getAllTags(), 'name');
+        $rows = [];
+
+        foreach ((array)($settings['tagRows'] ?: []) as $key => $row) {
+            $index = preg_match('/^t(\d+)$/', (string)$key, $match) ? (int)$match[1] : null;
+
+            $rows[] = [
+                'name' => $row['name'] ?? '',
+                'color' => $row['color'] ?? null,
+                'original' => $index !== null ? ($listed[$index] ?? null) : null,
+            ];
+        }
+
+        unset($settings['tagRows']);
+
+        return array_merge($settings, $tags->prepareTagSettings($rows));
+    }
 }

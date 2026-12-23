@@ -1,9 +1,10 @@
 {% extends 'field-manager/_layouts' %}
+{% requireAdmin %}
 {% import '_includes/forms' as forms %}
 {% import _self as fieldManagerMacros %}
 
 {% set title = 'Import' %}
-{% set selectedTab = 'import' %}
+{% set selectedSubnavItem = 'import' %}
 
 {% set fullPageForm = true %}
 

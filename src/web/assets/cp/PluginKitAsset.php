@@ -16,7 +16,7 @@ class PluginKitAsset extends AssetBundle
             FieldManagerAsset::class,
         ];
 
-        // Plugin Kit's state panel is a separate bundle, so only the pages showing an empty state load it.
+        // Every Plugin Kit component Field Manager uses, registered once per page.
         $this->js = [
             'plugin-kit.js',
         ];

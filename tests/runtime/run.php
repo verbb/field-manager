@@ -12,7 +12,7 @@ if (getenv('IS_DDEV_PROJECT') !== 'true' || $project !== $config['project']) {
     throw new RuntimeException('Refusing to reset outside this plugin’s dedicated DDEV test project.');
 }
 $runtime = $root . '/.cache/verbb-tests';
-foreach (['.cache', '.cache/verbb-tests', '.cache/verbb-tests/app'] as $relative) {
+foreach (['.cache', '.cache/verbb-tests', '.cache/verbb-tests/app', 'tests/runtime/web/cpresources'] as $relative) {
     $path = $root . '/' . $relative;
     if (is_link($path)) {
         throw new RuntimeException('Refusing symlinked runtime path: ' . $relative);
@@ -134,7 +134,8 @@ return $config;
 PHP
     );
     file_put_contents($app . '/config/db.php', "<?php\nreturn ['driver'=>'mysql','server'=>'db','port'=>'3306','database'=>'db','user'=>'db','password'=>'db'];\n");
-    file_put_contents($app . '/config/general.php', "<?php\nreturn \\craft\\config\\GeneralConfig::create()->devMode(true)->allowAdminChanges(true)->timezone('UTC');\n");
+    // Publish CP resources into the DDEV docroot, so browser tests load them like a real install.
+    file_put_contents($app . '/config/general.php', "<?php\nreturn \\craft\\config\\GeneralConfig::create()->devMode(true)->allowAdminChanges(true)->timezone('UTC')->resourceBasePath(CRAFT_WEB_ROOT . '/cpresources')->resourceBaseUrl('/cpresources');\n");
     // DDEV's DB container is unique to the validated project; credentials never come from .env.
     $db = new PDO('mysql:host=db;port=3306;dbname=db', 'db', 'db', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $db->exec('SET FOREIGN_KEY_CHECKS=0');

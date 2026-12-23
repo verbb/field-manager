@@ -17,5 +17,8 @@
         "slow": [
             "--group=slow"
         ]
+    },
+    "tasks": {
+        "browser": "tests/runtime/seed-browser.php"
     }
 }

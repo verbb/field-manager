@@ -59,10 +59,18 @@ it('refuses CP users without admin, even with every permission', function(string
     denies(CpActionRequest::run($route, PermittedCpUser::identity(), plainTextSaveBody()));
 })->with('actions');
 
-it('refuses admins when allowAdminChanges is off', function(string $route) {
-    // Current behaviour: read views are blocked too. Decision D4 relaxes this for read-only views in 4.1.
+it('refuses admins changing fields when allowAdminChanges is off', function(string $route) {
+    // Viewing, auditing and exporting stay available (decision D4); see ReadOnlyAccessTest.
     denies(CpActionRequest::run($route, AdminUser::findAdmin(), plainTextSaveBody(), allowAdminChanges: false));
-})->with('actions');
+})->with([
+    'settings view' => 'base/settings',
+    'field modal' => 'base/get-field-modal-body',
+    'clone field' => 'base/clone-field',
+    'save field' => 'base/save-field',
+    'map fields' => 'base/map-fields',
+    'import' => 'base/import',
+    'save settings' => 'settings/save-settings',
+]);
 
 it('rejects an admin request with an invalid CSRF token', function() {
     denies(CpActionRequest::run('base/save-field', AdminUser::findAdmin(), plainTextSaveBody(), validCsrf: false));

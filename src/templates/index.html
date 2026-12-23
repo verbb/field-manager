@@ -1,30 +1,151 @@
 {% extends 'field-manager/_layouts' %}
-{% import '_includes/forms' as forms %}
 
 {% set crumbs = [
     { label: 'Field Manager' | t('field-manager'), url: url('field-manager') },
-    { label: 'Fields' | t('field-manager'), url: url('field-manager') },
 ] %}
 
-{% set title = 'Fields' %}
-{% set selectedTab = 'fields' %}
+{% set title = 'Fields' | t('field-manager') %}
+{% set selectedSubnavItem = 'fields' %}
 
-{% set fields = craft.app.fields.getAllFields() %}
+{# The data table is its own card, so the page sits on the page background without Craft's content pane. With no
+   fields yet, the page is one empty state instead, without the table or the header button. #}
+{% set firstRun = rows is empty %}
+{% set bareContent = true %}
+{% set hidePluginFooter = true %}
 
-{# No fields yet: the page is one empty state on the page background, without the table, the header button or the footer. #}
-{% set firstRun = fields is empty %}
+{% do view.registerAssetBundle('verbb\\fieldmanager\\web\\assets\\cp\\AppAsset') %}
 
-{% if firstRun %}
-    {% set bareContent = true %}
-    {% set hidePluginFooter = true %}
-    {% do view.registerAssetBundle('verbb\\fieldmanager\\web\\assets\\cp\\PluginKitAsset') %}
-{% else %}
-    {% set fullPageForm = true %}
-{% endif %}
+{% macro tagDot(tag) %}
+    <span class="field-manager-tag-dot{{ tag.color ? '' : ' field-manager-tag-dot-plain' }}"{% if tag.color %} style="background: var(--{{ tag.color }}-500, var(--{{ tag.color }}))"{% endif %}></span>
+{% endmacro %}
+
+{# A field's tags, as coloured dots after its name. #}
+{% macro tagDots(row, tagColors) %}
+    {% for tagName in row.tags %}
+        {% set tag = tagColors[tagName] ?? { name: tagName, color: null } %}
+        <span title="{{ tag.name }}">{{ _self.tagDot(tag) }}</span>
+    {% endfor %}
+{% endmacro %}
+
+{# A field's name. It opens the field in Craft's field editor, and is a link to Craft's field screen for opening in
+   a new tab. `label` is the name a layout gives the field, when it's shown for that layout. #}
+{% macro fieldName(row, label, canOpenFields) %}
+    {% if canOpenFields and not row.missing %}
+        <a href="{{ row.editUrl }}" class="field-manager-field-name" data-open-field="{{ row.id }}">{{ label ?? row.name }}</a>
+    {% else %}
+        <span class="field-manager-field-name field-manager-field-name-plain">{{ label ?? row.name }}</span>
+    {% endif %}
+{% endmacro %}
+
+{# What Health found about a field, for its Health column: the first finding, and how many more, linking to Health.
+   With more than one, hovering lists them all. #}
+{% macro health(row) %}
+    {% if row.findings %}
+        {% set link %}
+            <a{% if row.findings | length > 1 %} slot="trigger"{% endif %} href="{{ url('field-manager/health') }}" class="field-manager-health-link"{% if row.findings | length == 1 %} title="{{ row.findings | first }}"{% endif %} aria-label="{{ 'Health: {findings}' | t('field-manager', { findings: row.findings | join(', ') }) }}">
+                <span class="cp-icon small" aria-hidden="true">{{ iconSvg('triangle-exclamation') }}</span>
+                <span class="field-manager-health-text">{{ row.findings | first }}</span>
+                {% if row.findings | length > 1 %}<span class="field-manager-health-more">{{ '+{count}' | t('field-manager', { count: row.findings | length - 1 }) }}</span>{% endif %}
+            </a>
+        {% endset %}
+        {% if row.findings | length > 1 %}
+            <pk-tooltip placement="top">{{ link }}{{ row.findings | join(' · ') }}</pk-tooltip>
+        {% else %}
+            {{ link }}
+        {% endif %}
+    {% endif %}
+{% endmacro %}
+
+{# How many elements have a value for a field, as a bar and percentage. #}
+{% macro fill(rate, filled, total) %}
+    {% if rate is not null %}
+        <span class="field-manager-fill{{ rate == 0 ? ' field-manager-fill-empty' }}" title="{{ '{filled} of {total} elements have a value' | t('field-manager', { filled: filled | number, total: total | number }) }}">
+            <span class="field-manager-fill-bar"><span style="width: {{ rate }}%"></span></span>
+            <span class="field-manager-fill-value">{{ rate }}%</span>
+        </span>
+    {% else %}
+        <span class="field-manager-muted">—</span>
+    {% endif %}
+{% endmacro %}
+
+{# The data table's search and View menu render in Craft's header toolbar, as on element indexes, after the type filter. #}
+{% block toolbar %}
+    {% if not firstRun %}
+        <pk-data-table-toolbar for="field-manager-fields-table" class="field-manager-table-toolbar">
+            {# A combobox, since some sites have dozens of field types. #}
+            {% set typeIcons = rows | reduce((all, row) => all | merge({ (row.type): row.icon }), {}) %}
+            <pk-combobox
+                slot="toolbar-start"
+                class="field-manager-type-filter"
+                data-type-filter
+                aria-label="{{ 'Type' | t('app') }}"
+                placeholder="{{ 'All types' | t('field-manager') }}"
+                empty-message="{{ 'No types match.' | t('field-manager') }}"
+                with-clear
+                auto-highlight
+            >
+                {% for type in types | sort %}
+                    <pk-option value="{{ type }}"><span slot="start" class="cp-icon small">{{ typeIcons[type] | raw }}</span>{{ type }}</pk-option>
+                {% endfor %}
+            </pk-combobox>
+        </pk-data-table-toolbar>
+    {% endif %}
+{% endblock %}
 
 {% block actionButton %}
+    {% if not firstRun and canMakeChanges %}
+        {# Opens Craft's field editor in a slideout; the link is for opening it in a new tab. #}
+        <a href="{{ url('settings/fields/new') }}" class="submit btn add icon" data-new-field>{{ 'New field' | t('field-manager') }}</a>
+    {% endif %}
+{% endblock %}
+
+{% block sidebar %}
     {% if not firstRun %}
-        <a href="{{ url('settings/fields/new') }}" class="submit btn add icon new-field-btn">{{ 'New field' | t('field-manager') }}</a>
+        {% set unusedCount = rows | filter(row => row.usedBy == 0) | length %}
+        {% set flaggedCount = rows | filter(row => row.flagged is not empty) | length %}
+
+        <nav class="field-manager-sources" aria-label="{{ 'Sources' | t('app') }}">
+            <ul>
+                <li><a href="#" data-source="all" class="sel"><span class="label">{{ 'All fields' | t('field-manager') }}</span><span class="badge">{{ rows | length }}</span></a></li>
+                <li><a href="#" data-source="unused"><span class="label">{{ 'Not in any layout' | t('field-manager') }}</span><span class="badge">{{ unusedCount }}</span></a></li>
+                <li><a href="#" data-source="flagged"><span class="label">{{ 'Flagged by Health' | t('field-manager') }}</span><span class="badge">{{ flaggedCount }}</span></a></li>
+
+                {% if tags or canMakeChanges %}
+                    <li class="heading"><span>{{ 'Tags' | t('field-manager') }}</span></li>
+                {% endif %}
+
+                {% for tag in tags %}
+                    <li><a href="#" data-source="tag:{{ tag.name }}">{{ _self.tagDot(tag) }}<span class="label">{{ tag.name }}</span><span class="badge">{{ tag.count }}</span></a></li>
+                {% endfor %}
+
+                {% if canMakeChanges %}
+                    <li><a href="#" class="field-manager-new-tag" data-new-tag><span class="label">{{ 'New tag' | t('field-manager') }}</span></a></li>
+                {% endif %}
+
+                {# Each layout is a source, grouped as Craft groups them. A group can be collapsed on big sites. #}
+                {% if layouts %}
+                    <li class="heading"><span>{{ 'Layouts' | t('field-manager') }}</span></li>
+
+                    {% for group, groupLayouts in layouts | group(layout => layout.group) %}
+                        <li class="field-manager-source-group" data-source-group="{{ group }}">
+                            <button type="button" class="field-manager-source-group-toggle" aria-expanded="true" data-source-group-toggle>{{ group }}</button>
+                            <ul>
+                                {% for layout in groupLayouts %}
+                                    {% set layoutTitle = layout.orphaned ? 'Nothing in Craft uses this layout' | t('field-manager') : (layout.usedIn ? ('{layout} in {places}' | t('field-manager', { layout: layout.label, places: layout.usedIn | join(', ') })) : layout.label) %}
+                                    <li class="field-manager-layout-source{{ layout.orphaned ? ' field-manager-layout-orphaned' }}">
+                                        <a href="#" data-source="layout:{{ layout.id }}" title="{{ layoutTitle }}"><span class="label">{{ layout.label }}</span><span class="badge">{{ layout.fields | length }}</span></a>
+                                        {# The selected layout links to its own settings in Craft. #}
+                                        {% if layout.url %}
+                                            <a class="field-manager-source-edit" href="{{ layout.url }}" target="_blank" rel="noopener" title="{{ 'Edit layout in Craft' | t('field-manager') }}" aria-label="{{ 'Edit {layout} in Craft' | t('field-manager', { layout: layout.label }) }}"><span class="cp-icon small" aria-hidden="true">{{ iconSvg('arrow-up-right-from-square') }}</span></a>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </li>
+                    {% endfor %}
+                {% endif %}
+            </ul>
+        </nav>
     {% endif %}
 {% endblock %}
 
@@ -38,106 +159,177 @@
 
         {% if canCreate %}
             {{ 'Once your site has fields, you can clone, export and import them here.' | t('field-manager') }}
-            <a slot="actions" class="btn submit add icon" href="{{ url('settings/fields/new') }}">{{ 'New field' | t('field-manager') }}</a>
+            <a slot="actions" class="btn submit add icon" href="{{ url('settings/fields/new') }}" data-new-field>{{ 'New field' | t('field-manager') }}</a>
         {% else %}
             {{ 'Fields are created where admin changes are allowed, then deployed to this environment.' | t('field-manager') }}
         {% endif %}
     </pk-state-panel>
 {% else %}
+    {% set tagColors = tags | reduce((all, tag) => all | merge({ (tag.name): tag }), {}) %}
+    {% set rowsById = rows | reduce((all, row) => all | merge({ ('f' ~ row.id): row }), {}) %}
 
-<input type="hidden" name="action" value="field-manager/base/export">
+    <div
+        class="field-manager-fields"
+        data-field-manager-fields
+        data-can-make-changes="{{ canMakeChanges ? '1' : '0' }}"
+        data-can-open-fields="{{ canOpenFields ? '1' : '0' }}"
+        data-tags="{{ tags | map(tag => tag.name) | json_encode }}"
+        data-rows="{{ rows | map(row => {
+            key: row.id,
+            id: row.id,
+            name: row.name,
+            handle: row.handle,
+            type: row.type,
+            typeClass: row.typeClass,
+            usedBy: row.usedBy,
+            owners: row.owners,
+            tags: row.tags,
+            fill: row.fillRate,
+            flagged: row.flagged is not empty,
+            findings: row.findings,
+            isMatrix: row.isMatrix,
+            isNeo: row.isNeo,
+            missing: row.missing,
+            editUrl: row.editUrl
+        }) | json_encode }}"
+        data-layouts="{{ layouts | map(layout => {
+            id: layout.id,
+            label: layout.label,
+            fields: layout.fields | map(item => {
+                key: item.key,
+                position: item.position,
+                fieldId: item.fieldId,
+                label: item.label,
+                handle: item.handle,
+                tab: item.tab,
+                required: item.required,
+                fill: item.fillRate
+            })
+        }) | json_encode }}"
+    >
+        {# Plugin Kit's data table, showing every field on one page. The cells that need the plugin's styles are
+           rendered here and slotted into the table; the rest come from the row data. #}
+        <pk-data-table id="field-manager-fields-table" class="field-manager-fields-table" layout="index" pagination="none" selectable label="{{ 'Fields' | t('field-manager') }}">
+            {% for row in rows %}
+                {% set slot = 'cell-number-' ~ row.id ~ '-' %}
+                <div slot="{{ slot }}name" data-cell="name" data-name="{{ row.name }}" class="field-manager-name-cell">
+                    {{ _self.fieldName(row, null, canOpenFields) }}
+                    {{ _self.tagDots(row, tagColors) }}
+                </div>
+                <div slot="{{ slot }}type" data-cell="type" data-name="{{ row.name }}">
+                    <span class="field-manager-type{{ row.missing ? ' field-manager-type-missing' }}"><span class="cp-icon small">{{ row.icon | raw }}</span>{{ row.type }}</span>
+                    {% if row.missing %}<span class="field-manager-badge field-manager-badge-error">{{ 'Not installed' | t('field-manager') }}</span>{% endif %}
+                </div>
+                <div slot="{{ slot }}used" data-cell="used" data-name="{{ row.name }}">
+                    {% if row.uses %}
+                        {# Where the field is used, in full, from its first layout's name. #}
+                        <pk-popover class="field-manager-usage-popover" placement="bottom-start" flush label="{{ 'Where {field} is used' | t('field-manager', { field: row.name }) }}">
+                            <button slot="trigger" type="button" class="field-manager-used-in">
+                                <span class="field-manager-used-in-first">{{ row.owners | first }}</span>
+                                {% if row.uses | length > 1 %}<span class="field-manager-used-in-more">{{ '+{count}' | t('field-manager', { count: row.uses | length - 1 }) }}</span>{% endif %}
+                            </button>
 
-<table id="fieldmanager" class="data fullwidth field-manager-table">
-    <thead>
-        <th>{{ 'Field' | t('field-manager') }}</th>
-        <th>{{ 'Handle' | t('field-manager') }}</th>
-        <th>{{ 'Type' | t('field-manager') }}</th>
-        <th></th>
-        <th></th>
-    </thead>
-    <tbody>
-        <tr class="group" data-groupid="1">
-            <th scope="row">
-                {{ forms.checkboxField({
-                    label: 'All Fields' | t('field-manager'),
-                }) }}
-            </th>
-            <td></td>
-            <td></td>
-            <td></td>
-            <td></td>
-        </tr>
+                            <div class="field-manager-usage">
+                                <div class="field-manager-usage-head">
+                                    <strong>{{ row.name }}</strong>
+                                    <span class="field-manager-muted">{{ 'used in {count, plural, =1{# layout} other{# layouts}}' | t('field-manager', { count: row.uses | length }) }}</span>
+                                </div>
+                                <ul class="field-manager-usage-list">
+                                    {% for use in row.uses %}
+                                        <li>
+                                            <div class="field-manager-usage-owner">
+                                                {% if use.layoutId %}
+                                                    <a href="{{ url('field-manager', { source: 'layout:' ~ use.layoutId }) }}" data-source-link="layout:{{ use.layoutId }}">{{ use.owner }}</a>
+                                                {% else %}
+                                                    <strong>{{ use.owner }}</strong>
+                                                {% endif %}
+                                                <span class="field-manager-muted">· {{ use.group }}{% if use.nestedIn %} {{ 'in {fields}' | t('field-manager', { fields: use.nestedIn | join(', ') }) }}{% endif %}</span>
+                                            </div>
+                                            <div class="field-manager-usage-detail">
+                                                {% set details = [] %}
+                                                {% if use.tab %}{% set details = details | merge(['{tab} tab' | t('field-manager', { tab: use.tab })]) %}{% endif %}
+                                                {% if use.label %}{% set details = details | merge(['shown as “{label}”' | t('field-manager', { label: use.label })]) %}{% endif %}
+                                                {% if use.handle %}{% set details = details | merge(['handle “{handle}”' | t('field-manager', { handle: use.handle })]) %}{% endif %}
+                                                {{ details | join(' · ') }}
+                                                {% if use.required %}<span class="field-manager-badge field-manager-badge-warning">{{ 'Required' | t('app') }}</span>{% endif %}
+                                            </div>
+                                            <div class="field-manager-usage-fill">
+                                                {% if use.filled is null or not use.total %}
+                                                    <span class="field-manager-muted">—</span>
+                                                {% elseif use.filled == 0 %}
+                                                    <span class="field-manager-badge field-manager-badge-error">{{ 'Never filled' | t('field-manager') }}</span>
+                                                {% else %}
+                                                    {{ '{filled} of {total}' | t('field-manager', { filled: use.filled | number, total: use.total | number }) }}
+                                                {% endif %}
+                                            </div>
+                                            {% if use.url %}
+                                                <a class="field-manager-usage-edit" href="{{ use.url }}" target="_blank" rel="noopener" title="{{ 'Edit layout in Craft' | t('field-manager') }}" aria-label="{{ 'Edit {layout} in Craft' | t('field-manager', { layout: use.owner }) }}"><span class="cp-icon small" aria-hidden="true">{{ iconSvg('arrow-up-right-from-square') }}</span></a>
+                                            {% endif %}
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                                {% if row.nestedTypes %}
+                                    <p class="field-manager-usage-nested">
+                                        {{ (row.isMatrix ? 'Entry types: {types}' : 'Block types: {types}') | t('field-manager', { types: row.nestedTypes | join(', ') }) }}
+                                    </p>
+                                {% endif %}
+                                {% if canMakeChanges and not row.missing %}
+                                    <div class="field-manager-usage-foot">
+                                        <button type="button" class="btn small" data-usage-replace="{{ row.id }}">{{ 'Replace in layouts…' | t('field-manager') }}</button>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </pk-popover>
+                    {% else %}
+                        <span class="field-manager-unused">{{ 'Not in any layout' | t('field-manager') }}</span>
+                    {% endif %}
+                </div>
+                <div slot="{{ slot }}fill" data-cell="fill" data-name="{{ row.name }}">
+                    {{ _self.fill(row.fillRate, row.filled, row.total) }}
+                </div>
+                <div slot="{{ slot }}health" data-cell="health" data-name="{{ row.name }}">{{ _self.health(row) }}</div>
+            {% endfor %}
 
-        {% for field in fields %}
-            <tr class="field" data-id="{{ field.id }}" data-groupid="1" data-name="{{ field.name }}">
-                <th scope="row" class="name">
-                    {% set label %}
-                        <span class="go">
-                            <a href="{{ url('settings/fields/edit/' ~ field.id) }}">{{ field.name }}</a>
+            {# A layout's rows: one per field it places, with the label and settings the layout gives it, and its fill
+               rate in that layout only. #}
+            {% for layout in layouts %}
+                {% for item in layout.fields %}
+                    {% set row = rowsById['f' ~ item.fieldId] ?? null %}
+                    {% if row %}
+                        {% set slot = 'cell-string-' ~ item.key ~ '-' %}
+                        <div slot="{{ slot }}name" data-layout-cell="name" data-name="{{ item.label }}" class="field-manager-name-cell">
+                            {{ _self.fieldName(row, item.label, canOpenFields) }}
+                            {% if item.required %}<span class="field-manager-required" title="{{ 'Required' | t('app') }}" aria-label="{{ 'Required' | t('app') }}">*</span>{% endif %}
+                            {% if item.label != row.name %}<span class="field-manager-renamed">{{ 'field: {name}' | t('field-manager', { name: row.name }) }}</span>{% endif %}
+                            {{ _self.tagDots(row, tagColors) }}
+                        </div>
+                        <div slot="{{ slot }}type" data-layout-cell="type" data-name="{{ item.label }}">
+                            <span class="field-manager-type{{ row.missing ? ' field-manager-type-missing' }}"><span class="cp-icon small">{{ row.icon | raw }}</span>{{ row.type }}</span>
+                            {% if row.missing %}<span class="field-manager-badge field-manager-badge-error">{{ 'Not installed' | t('field-manager') }}</span>{% endif %}
+                        </div>
+                        <div slot="{{ slot }}fill" data-layout-cell="fill" data-name="{{ item.label }}">
+                            {{ _self.fill(item.fillRate, item.filled, item.total) }}
+                        </div>
+                        <div slot="{{ slot }}health" data-layout-cell="health" data-name="{{ item.label }}">{{ _self.health(row) }}</div>
+                    {% endif %}
+                {% endfor %}
+            {% endfor %}
 
-                            {% if field.uid in getUnusedFields %}
-                                <span class="unused-field" title="{{ 'This field isn’t placed in any field layout.' | t('field-manager') }}">{{ 'Not in any layout' | t('field-manager') }}</span>
-                            {% endif %}
-                        </span>
-                    {% endset %}
-
-                    {{ forms.checkboxField({
-                        name: 'selectedFields[]',
-                        value: field.id,
-                        label: label,
-                    }) }}
-                </th>
-
-                <td><code>{{ field.handle }}</code></td>
-
-                {% if field is missing %}
-                    <td><span class="error">{{ field.expectedType }}</span></td>
-                {% else %}
-                    <td>{{ field.displayName() }}</td>
-                {% endif %}
-
-                {% if field is missing %}
-                    <td class="thin"></td>
-                {% else %}
-                    <td class="thin"><div class="btn small clone-btn element">{{ 'Clone' | t('field-manager') }}</div></td>
-                {% endif %}
-
-                <td class="thin delete-row">
-                    <a class="delete icon" title="{{ 'Delete' | t('field-manager') }}" role="button"></a>
-                </td>
-            </tr>
-        {% endfor %}
-    </tbody>
-</table>
-
-<hr>
-
-<div class="buttons field-manager-buttons">
-    <input type="submit" class="btn submit disabled export-btn" disabled value="{{ 'Export selected' | t('field-manager') }}">
-
-    {{ forms.checkboxField({
-        label: 'Download export file' | t('field-manager'),
-        id: 'download',
-        name: 'download',
-        value: 1,
-        checked: true,
-    }) }}
-</div>
-
-{% js %}
-    new Craft.AdminTable({
-        tableSelector: '#fieldmanager',
-        deleteAction: 'fields/delete-field',
-
-        // The "All Fields" row keeps the table from ever counting as empty, so once the last field is deleted, reload
-        // to show the first-field screen in its place.
-        onDeleteItem: function() {
-            if (!$('#fieldmanager tr.field').length) {
-                window.location.reload();
-            }
-        },
-    });
-{% endjs %}
+            <div slot="selection-actions" class="field-manager-selection-actions">
+                {# Craft's element index puts actions for the selection in a gear menu, with Delete last. #}
+                <pk-dropdown-menu data-bulk-menu placement="top-end">
+                    <pk-button slot="trigger" size="sm" with-caret aria-label="{{ 'Actions' | t('field-manager') }}"><pk-icon icon="gear"></pk-icon></pk-button>
+                    <pk-dropdown-item value="export">{{ 'Export…' | t('field-manager') }}</pk-dropdown-item>
+                    {% if canMakeChanges %}
+                        <pk-dropdown-item value="settings">{{ 'Edit settings…' | t('field-manager') }}</pk-dropdown-item>
+                        <pk-dropdown-item value="tags">{{ 'Tag…' | t('field-manager') }}</pk-dropdown-item>
+                        <pk-dropdown-separator></pk-dropdown-separator>
+                        <pk-dropdown-item value="delete" destructive>{{ 'Delete…' | t('field-manager') }}</pk-dropdown-item>
+                    {% endif %}
+                </pk-dropdown-menu>
+            </div>
+        </pk-data-table>
+    </div>
 {% endif %}
 
 {% endblock %}

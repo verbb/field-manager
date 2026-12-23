@@ -20,6 +20,7 @@ use RuntimeException;
 final class Fixtures
 {
     private static ?array $baseline = null;
+    private static array $sections = [];
 
     public static function snapshot(): void
     {
@@ -37,6 +38,13 @@ final class Fixtures
 
         $fields = Craft::$app->getFields();
         $entries = Craft::$app->getEntries();
+
+        // Sections first, so their entries and entry type links go before the entry types.
+        foreach (self::$sections as $section) {
+            $entries->deleteSection($section);
+        }
+
+        self::$sections = [];
 
         // Remove owning fields first so Matrix entry types are no longer referenced.
         foreach ($fields->getAllFields(false) as $field) {
@@ -159,6 +167,52 @@ final class Fixtures
         $field = self::field(\benf\neo\Field::class, ['name' => $config['name'] ?? 'Neo Builder', 'blockTypes' => $blockTypes] + $config);
 
         return $field;
+    }
+
+    /**
+     * Creates a channel section with one entry type, so tests can save entries. Removed by `cleanUp()`.
+     */
+    public static function section(\craft\models\EntryType $entryType): \craft\models\Section
+    {
+        $section = new \craft\models\Section([
+            'name' => 'Section ' . self::suffix(),
+            'handle' => 'section' . self::suffix(),
+            'type' => \craft\models\Section::TYPE_CHANNEL,
+            'siteSettings' => [
+                new \craft\models\Section_SiteSettings([
+                    'siteId' => Craft::$app->getSites()->getPrimarySite()->id,
+                    'hasUrls' => false,
+                ]),
+            ],
+        ]);
+        $section->setEntryTypes([$entryType]);
+
+        if (!Craft::$app->getEntries()->saveSection($section)) {
+            throw new RuntimeException('Could not save fixture section: ' . json_encode($section->getErrors()));
+        }
+
+        self::$sections[] = $section;
+
+        return $section;
+    }
+
+    /**
+     * Saves an entry in a section created by `section()`, with the given field values.
+     */
+    public static function entry(\craft\models\Section $section, array $values = []): \craft\elements\Entry
+    {
+        $entry = new \craft\elements\Entry([
+            'sectionId' => $section->id,
+            'typeId' => $section->getEntryTypes()[0]->id,
+            'title' => 'Entry ' . self::suffix(),
+        ]);
+        $entry->setFieldValues($values);
+
+        if (!Craft::$app->getElements()->saveElement($entry)) {
+            throw new RuntimeException('Could not save fixture entry: ' . json_encode($entry->getErrors()));
+        }
+
+        return $entry;
     }
 
     public static function suffix(): string

@@ -15,7 +15,10 @@
 
 {% set pageTabs = {
     general: { title: 'General Settings' | t('field-manager'), url: url('field-manager/settings') },
+    tags: { title: 'Tags' | t('field-manager'), url: url('field-manager/settings/tags') },
 } %}
+
+{% set selectedSubnavItem = 'settings' %}
 
 {% set pageTitle = pageTitle ?? false %}
 {% if title is not defined and pageTitle %}

@@ -1,0 +1,41 @@
+{# The import plan's macros, imported by the plan page and the wizard blocks it fills. #}
+
+{# What the import will do with the choices made, and its button. The plan's script updates both as choices change. #}
+{% macro total(creating, updating) %}
+    {%- if creating and updating -%}
+        {{ 'Creates {created, plural, =1{# field} other{# fields}}, updates {updated}, and skips the rest.' | t('field-manager', { created: creating, updated: updating }) }}
+    {%- elseif creating -%}
+        {{ 'Creates {created, plural, =1{# field} other{# fields}}, and skips the rest.' | t('field-manager', { created: creating }) }}
+    {%- elseif updating -%}
+        {{ 'Updates {updated, plural, =1{# field} other{# fields}}, and skips the rest.' | t('field-manager', { updated: updating }) }}
+    {%- else -%}
+        {{ 'Nothing will be created or updated with these choices.' | t('field-manager') }}
+    {%- endif -%}
+{% endmacro %}
+
+{% macro button(count) %}
+    {{- count ? 'Import {count, plural, =1{# field} other{# fields}}' | t('field-manager', { count: count }) : 'Import' | t('field-manager') -}}
+{% endmacro %}
+
+{% macro nested(nested) %}
+    <tr class="field-manager-plan-nested">
+        <td></td>
+        <td colspan="3">
+            <strong>{{ nested.name }}</strong>
+            <ul class="field-manager-plan-layout">
+                {% for row in nested.rows %}
+                    <li>
+                        {{ row.name }}{% if row.handle %} <span class="field-manager-handle">{{ row.handle }}</span>{% endif %}
+                        {% if row.missing %}
+                            <span class="error">{{ 'Not on this site or in this import' | t('field-manager') }}</span>
+                        {% elseif row.inImport %}
+                            <span class="field-manager-muted">{{ 'In this import' | t('field-manager') }}</span>
+                        {% endif %}
+                    </li>
+                {% else %}
+                    <li class="field-manager-muted">{{ 'No fields' | t('field-manager') }}</li>
+                {% endfor %}
+            </ul>
+        </td>
+    </tr>
+{% endmacro %}

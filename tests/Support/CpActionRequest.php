@@ -43,11 +43,13 @@ final class CpActionRequest
         bool $cp = true,
         bool $allowAdminChanges = true,
         bool $validCsrf = true,
+        array $query = [],
     ): array {
         [$controllerId, $actionId] = explode('/', $route, 2);
 
-        return self::within($identity, function(Request $request) use ($controllerId, $actionId, $body, $validCsrf): array {
+        return self::within($identity, function(Request $request) use ($controllerId, $actionId, $body, $validCsrf, $query): array {
             $request->setBodyParams($body + [$request->csrfParam => $validCsrf ? $request->getCsrfToken() : 'invalid']);
+            $request->setQueryParams($query);
             $controller = self::controller($controllerId);
 
             try {
@@ -155,6 +157,8 @@ final class CpActionRequest
         return match ($id) {
             'base' => new BaseController('base', FieldManager::$plugin),
             'audit' => new AuditController('audit', FieldManager::$plugin),
+            'health' => new \verbb\fieldmanager\controllers\HealthController('health', FieldManager::$plugin),
+            'fields' => new \verbb\fieldmanager\controllers\FieldsController('fields', FieldManager::$plugin),
             'settings' => new SettingsController('settings', FieldManager::$plugin),
             default => throw new \InvalidArgumentException('Unknown Field Manager controller: ' . $id),
         };

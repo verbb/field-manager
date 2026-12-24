@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.0 - 2026-12-24
 
 ### Added
 - Added a new Fields page, with every field on one page, search, a type filter, sorting and a choice of columns. Sources list fields not in any layout, fields Health has flagged, each tag and each field layout. Columns show the layouts each field is used in, how many elements have a value for it and what Health found about it. ([#58](https://github.com/verbb/field-manager/issues/58), [#62](https://github.com/verbb/field-manager/issues/62), [#105](https://github.com/verbb/field-manager/issues/105))

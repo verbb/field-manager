@@ -14,7 +14,7 @@ Fill rates count one value per element, across all its sites, and skip drafts, r
 
 ## Duplicate Fields
 
-Field Manager lists fields that look like duplicates, such as the copies a Craft 4 upgrade often leaves behind. Fields of the same type with identical settings count when they also share a name or handle apart from a number at the end, or have the same instructions. Identical settings alone aren't enough, because every field left on its defaults would match. Fields of the same type with the same name apart from a number at the end count whatever their settings. For each group Field Manager says whether Craft can merge them, and **Merge…** shows the command to run:
+Field Manager lists fields that look like duplicates. Fields of the same type with identical settings count when they also share a name or handle apart from a number at the end, or have the same instructions. Identical settings alone aren't enough, because every field left on its defaults would match. Fields of the same type with the same name apart from a number at the end count whatever their settings. For each group Field Manager says whether Craft can merge them, and **Merge…** shows the command to run:
 
 ```shell
 php craft fields/merge summary summary2

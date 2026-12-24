@@ -17,7 +17,7 @@ Every field layout is also a source in the sidebar, so you can open an entry typ
 
 Health checks the whole site for fields that look like duplicates, fields no layout uses, fields nobody has ever filled in, relation fields without a limit, entry types nothing uses and fields without instructions for authors. Each finding sits beside its usual fix, and nothing changes until you choose it.
 
-Duplicates are the classic leftover of a Craft 4 upgrade. Field Manager groups them, tells you whether Craft can merge each group, and gives you the `fields/merge` command to run, so the content and layouts move across to the field you keep.
+Field Manager groups duplicate fields, tells you whether Craft can merge each group, and gives you the `fields/merge` command to run, so the content and layouts move across to the field you keep.
 
 ![The Health page listing duplicate fields and fields not in any layout, each with the button for its fix.](../screenshots/health.png)
 <!-- feature-media-end -->

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed an error when importing a Neo field with the `field-manager/import` command, when one of its block types has no fields.
+
 ## 4.2.0 - 2026-12-24
 
 ### Added

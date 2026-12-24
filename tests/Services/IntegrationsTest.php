@@ -95,6 +95,24 @@ it('imports a Neo block type that has no sort order (N8)', function() {
         ->and(Craft::$app->getFields()->getFieldByHandle($newHandle)?->getBlockTypes())->toHaveCount(2);
 });
 
+it('imports a Neo block type that has no fields from the console', function() {
+    $neo = Fixtures::neo();
+    $export = FieldManager::$plugin->getExport()->export([$neo->id]);
+    $export[0]['settings']['blockTypes']['new2']['fieldLayout'] = null;
+    $newHandle = 'neoEmptyLayout' . Fixtures::suffix();
+    $layoutsBefore = count(Craft::$app->getFields()->getAllLayouts());
+
+    expect(Craft::$app->getRequest()->getIsConsoleRequest())->toBeTrue();
+
+    $result = ImportRunner::run($export, [$neo->handle => $newHandle]);
+    $blockTypes = Craft::$app->getFields()->getFieldByHandle($newHandle)?->getBlockTypes() ?? [];
+
+    expect($result['errors'])->toBe([])
+        ->and(array_map(fn($type) => count($type->getFieldLayout()->getCustomFields()), $blockTypes))->toBe([2, 0])
+        // Only the first block type has a layout to save.
+        ->and(count(Craft::$app->getFields()->getAllLayouts()))->toBe($layoutsBefore + 1);
+});
+
 it('removes the layouts it saved when a Neo import fails (FM-BUG-003)', function() {
     $neo = Fixtures::neo();
     $json = ImportRunner::exportJson([$neo->id]);

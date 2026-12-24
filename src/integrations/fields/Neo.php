@@ -101,6 +101,10 @@ class Neo extends FieldHandler
             if (!is_array($blockType['fieldLayout'] ?? null)) {
                 unset($settings['blockTypes'][$i]['fieldLayout']);
 
+                // Without a layout ID, Neo looks for the layout in the web request, which fails in a console import.
+                // No layout has this ID, so Neo leaves the block type's layout empty.
+                $settings['blockTypes'][$i]['fieldLayoutId'] = -1;
+
                 continue;
             }
 

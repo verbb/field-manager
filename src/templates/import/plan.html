@@ -151,7 +151,7 @@
                                             {% if item.issue %}
                                                 <p class="error">{{ item.issue }}</p>
                                             {% elseif item.status == 'conflict' %}
-                                                <p>{{ 'Used by “{name}”. Choose a new handle, or keep or update that field.' | t('field-manager', { name: item.existingFieldName }) }}</p>
+                                                <p>{{ ('map' in item.actions ? 'Used by “{name}”. Choose a new handle, or keep or update that field.' : 'Used by “{name}”, which is a different type of field. Choose a new handle.') | t('field-manager', { name: item.existingFieldName }) }}</p>
                                             {% endif %}
 
                                             {% if item.strippedSettings %}

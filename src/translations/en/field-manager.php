@@ -334,6 +334,7 @@ return [
   'Updated' => 'Updated',
   'Updates {updated, plural, =1{# field} other{# fields}}, and skips the rest.' => 'Updates {updated, plural, =1{# field} other{# fields}}, and skips the rest.',
   'Upload path ({setting})' => 'Upload path ({setting})',
+  'Used by “{name}”, which is a different type of field. Choose a new handle.' => 'Used by “{name}”, which is a different type of field. Choose a new handle.',
   'Used In' => 'Used In',
   'Used by {fields}' => 'Used by {fields}',
   'Used by “{name}”. Choose a new handle, or keep or update that field.' => 'Used by “{name}”. Choose a new handle, or keep or update that field.',

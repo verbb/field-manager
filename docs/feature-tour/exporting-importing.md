@@ -28,7 +28,7 @@ On the Import page, choose an export file or paste its JSON, then choose **Revie
 | New | No field like it is on this site. | Create it, or don’t import it. |
 | Same as here | The same field, from this site or a copy of it, with the same settings. | Keep the existing field. |
 | Different here | The same field, but some settings differ. Expand the field to compare each setting's value here and in the file. | Keep the existing field, or update it with the file's settings. |
-| Handle in use | A different field already uses this handle. | Create it with another handle, keep or update the field using that handle, or don’t import it. |
+| Handle in use | A different field already uses this handle. | Create it with another handle, keep or update the field using that handle if it’s the same type, or don’t import it. |
 | Can't import | The field's type isn't installed, or the file is too old to import. | Nothing. The reason is shown. |
 
 ![A field that's different here expanded in the import review, comparing each changed setting's value on this site and in the file](../../screenshots/import-diff.png)

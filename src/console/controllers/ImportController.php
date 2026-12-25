@@ -109,8 +109,12 @@ class ImportController extends Controller
                 $this->stdout('           ' . $warning . PHP_EOL, Console::FG_YELLOW);
             }
 
-            if ($item->strippedSettings) {
-                $this->stdout('           left out of the export: ' . implode(', ', $item->strippedSettings) . ' (set these after importing)' . PHP_EOL, Console::FG_YELLOW);
+            if ($item->keptSettings) {
+                $this->stdout('           left out of the export: ' . implode(', ', $item->keptSettings) . ' (an update keeps the values here, set them after importing as a new field)' . PHP_EOL, Console::FG_YELLOW);
+            }
+
+            if ($settings = array_diff($item->strippedSettings, $item->keptSettings)) {
+                $this->stdout('           left out of the export: ' . implode(', ', $settings) . ' (set these after importing)' . PHP_EOL, Console::FG_YELLOW);
             }
 
             foreach ($item->code as $code) {

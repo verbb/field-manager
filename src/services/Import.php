@@ -242,7 +242,7 @@ class Import extends Component
                 'typeName' => $this->_fieldTypeName($type),
                 'sourceUid' => is_string($fieldInfo['uid'] ?? null) ? $fieldInfo['uid'] : null,
                 'data' => $fieldInfo,
-                'strippedSettings' => array_values(array_filter((array)($fieldInfo['_fieldManager']['strippedSettings'] ?? []), 'is_string')),
+                'strippedSettings' => $this->_getStrippedSettings($fieldInfo),
             ]);
 
             if ($issue = $this->getImportIssue($fieldInfo)) {
@@ -286,6 +286,7 @@ class Import extends Component
             }
 
             $item->warnings = [...$this->_getRemovedWarnings($removed), ...$item->warnings];
+            $item->keptSettings = $matched ? array_keys($this->_getKeptSettings($fieldInfo, $settings, $matched)) : [];
 
             if ($byUid && $byUid::class === $type) {
                 // The same field, exported from this install or a copy of it.
@@ -758,6 +759,10 @@ class Import extends Component
             $settings['localizeRelations'] = $fieldInfo['translationMethod'] !== Field::TRANSLATION_METHOD_NONE;
         }
 
+        foreach ($existing ? $this->_getKeptSettings($fieldInfo, $settings, $existing) : [] as $path => $value) {
+            ArrayHelper::setValue($settings, $path, $value);
+        }
+
         // Handlers only have to implement the interface, which doesn't include this.
         return $handler instanceof FieldHandler ? $handler->replaceMissingReferences($settings, $existing, $warnings) : $settings;
     }
@@ -928,6 +933,45 @@ class Import extends Component
         }
 
         return $settings;
+    }
+
+    /**
+     * Returns this site's values for settings the export left out because they looked like credentials, by dotted path.
+     * Ones inside a list aren't included, as an item can be in another place here.
+     */
+    private function _getKeptSettings(array $fieldInfo, array $settings, FieldInterface $existing): array
+    {
+        $current = $existing->getSettings();
+        $kept = [];
+
+        foreach ($this->_getStrippedSettings($fieldInfo) as $path) {
+            $keys = explode('.', $path);
+            $setting = array_pop($keys);
+            $parent = $settings;
+            $value = $current;
+
+            foreach ($keys as $key) {
+                // Control panel forms number the items that haven't been saved yet as `new1` and so on.
+                $parent = is_array($parent) && !preg_match('/^(new)?:?\d+$/', $key) ? ($parent[$key] ?? null) : null;
+                $value = is_array($value) ? ($value[$key] ?? null) : null;
+            }
+
+            $value = is_array($value) ? ($value[$setting] ?? null) : null;
+
+            if (is_array($parent) && is_string($value) && $value !== '' && in_array($parent[$setting] ?? null, [null, $value], true)) {
+                $kept[$path] = $value;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function _getStrippedSettings(array $fieldInfo): array
+    {
+        return array_values(array_filter((array)($fieldInfo['_fieldManager']['strippedSettings'] ?? []), 'is_string'));
     }
 
     private function _normaliseSettings(mixed $settings): array

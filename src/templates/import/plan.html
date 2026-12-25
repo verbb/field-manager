@@ -168,8 +168,13 @@
                                                 <p class="warning">{{ warning }}</p>
                                             {% endfor %}
 
-                                            {% if item.strippedSettings %}
-                                                <p>{{ 'Left out of the export because they looked like credentials: {settings}. Set them on this site after importing.' | t('field-manager', { settings: item.strippedSettings | join(', ') }) }}</p>
+                                            {% if item.keptSettings %}
+                                                <p>{{ 'Left out of the export because they looked like credentials: {settings}. An update keeps this site’s values, but a new field needs them set after importing.' | t('field-manager', { settings: item.keptSettings | join(', ') }) }}</p>
+                                            {% endif %}
+
+                                            {% set settingsToAdd = item.strippedSettings | without(item.keptSettings) %}
+                                            {% if settingsToAdd %}
+                                                <p>{{ 'Left out of the export because they looked like credentials: {settings}. Set them on this site after importing.' | t('field-manager', { settings: settingsToAdd | join(', ') }) }}</p>
                                             {% endif %}
 
                                             {% if item.code %}

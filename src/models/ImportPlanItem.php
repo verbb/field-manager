@@ -92,6 +92,11 @@ class ImportPlanItem extends Model
     public array $strippedSettings = [];
 
     /**
+     * Those of `$strippedSettings` that an update keeps this site's value for.
+     */
+    public array $keptSettings = [];
+
+    /**
      * Source UIDs of other fields in the file this field's layouts use.
      */
     public array $dependencies = [];

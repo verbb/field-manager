@@ -179,6 +179,7 @@ return [
   'Label format of “{entryType}”' => 'Label format of “{entryType}”',
   'Layout #{id}' => 'Layout #{id}',
   'Layouts' => 'Layouts',
+  'Left out of the export because they looked like credentials: {settings}. An update keeps this site’s values, but a new field needs them set after importing.' => 'Left out of the export because they looked like credentials: {settings}. An update keeps this site’s values, but a new field needs them set after importing.',
   'Left out of the export because they looked like credentials: {settings}. Set them on this site after importing.' => 'Left out of the export because they looked like credentials: {settings}. Set them on this site after importing.',
   'Loading…' => 'Loading…',
   'Match' => 'Match',

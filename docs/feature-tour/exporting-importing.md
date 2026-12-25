@@ -14,7 +14,7 @@ A Matrix field's entry types and a Neo field's block types only refer to the fie
 
 Exports include each field's settings, and for Matrix fields, each entry type's name, handle, field layout and settings.
 
-Settings that look like credentials, such as an API key, secret, password or token, are left out of exports, because export files are often shared. A setting that refers to an [environment variable](https://craftcms.com/docs/5.x/configure.html#control-panel-settings), such as `$MAPS_API_KEY`, is kept, since it carries no secret. The import lists the settings that were left out, so you can set them on the other site.
+Settings that look like credentials, such as an API key, secret, password or token, are left out of exports, because export files are often shared. A setting that refers to an [environment variable](https://craftcms.com/docs/5.x/configure.html#control-panel-settings), such as `$MAPS_API_KEY`, is kept, since it carries no secret. The import lists the settings that were left out, so you can set them on the other site. Updating a field keeps the values that site already has, except for ones inside a list of items, which you'll need to set again.
 
 ## Import
 

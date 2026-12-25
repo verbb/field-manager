@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use craft\fields\Matrix;
 use craft\fields\PlainText;
+use Tests\Support\CredentialField;
 use Tests\Support\Fixtures;
 use verbb\fieldmanager\FieldManager;
 use verbb\fieldmanager\models\ImportPlanItem;
@@ -333,4 +334,39 @@ it('says when a field that can’t be imported is from a later Craft release', f
 
     expect($result->failed[0])->toHaveCount(2)
         ->and($result->failed[0][1])->toContain('99.0.0')->toContain(Craft::$app->getVersion());
+});
+
+it('keeps this site’s credentials when an update’s file left them out', function() {
+    $register = static function(\craft\events\RegisterComponentTypesEvent $event): void {
+        $event->types[] = CredentialField::class;
+    };
+    \yii\base\Event::on(\craft\services\Fields::class, \craft\services\Fields::EVENT_REGISTER_FIELD_TYPES, $register);
+
+    try {
+        $field = Fixtures::field(CredentialField::class, [
+            'apiKey' => 'key-here',
+            'client_secret' => 'secret-here',
+            'service' => ['region' => 'eu', 'password' => 'password-here', 'accounts' => [['name' => 'a', 'token' => 'token-here']], 'servers' => ['new1' => ['name' => 'b', 'token' => 'token-here']]],
+        ]);
+        $import = FieldManager::$plugin->getImport();
+        $data = $import->getData(json_encode(FieldManager::$plugin->getExport()->export([$field->id])));
+        $same = $import->createPlan($data)->items[0];
+        $data[0]['settings']['service']['region'] = 'us';
+        $data[0]['settings']['client_secret'] = '';
+        $plan = $import->createPlan($data);
+        $result = $import->applyPlan($plan, [$plan->items[0]->key => ['action' => ImportPlanItem::ACTION_UPDATE]]);
+        Craft::$app->getFields()->refreshFields();
+        $updated = Craft::$app->getFields()->getFieldById($field->id);
+
+        // One in a list isn't kept, as the item can be in another place here, and a value cleared in the file is still cleared.
+        expect($same->keptSettings)->toBe(['apiKey', 'client_secret', 'service.password'])
+            ->and($plan->items[0]->strippedSettings)->toBe(['apiKey', 'client_secret', 'service.password', 'service.accounts.0.token', 'service.servers.new1.token'])
+            ->and($plan->items[0]->keptSettings)->toBe(['apiKey', 'service.password'])
+            ->and($result->failed)->toBe([])
+            ->and($updated->apiKey)->toBe('key-here')
+            ->and($updated->client_secret)->toBeEmpty()
+            ->and($updated->service)->toBe(['region' => 'us', 'accounts' => [['name' => 'a']], 'servers' => ['new1' => ['name' => 'b']], 'password' => 'password-here']);
+    } finally {
+        \yii\base\Event::off(\craft\services\Fields::class, \craft\services\Fields::EVENT_REGISTER_FIELD_TYPES, $register);
+    }
 });

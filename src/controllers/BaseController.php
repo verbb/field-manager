@@ -456,7 +456,7 @@ class BaseController extends BaseCpController
     }
 
     /**
-     * Puts another field in place of this one in every entry type layout that uses it. Content isn't copied.
+     * Puts another field in place of this one in every entry type layout that uses it.
      */
     public function actionReplaceField(): Response
     {

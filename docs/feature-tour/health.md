@@ -22,7 +22,7 @@ php craft fields/merge summary summary2
 
 ![The Merge dialog for Summary and Summary 2, showing the fields/merge command with a copy button](../../screenshots/merge.png)
 
-Craft's merge asks which field to keep, moves every layout to it, copies the other fields' content into it, and writes a content migration. Commit that migration and your project config, then run them on your other environments. To move the layouts without the content, use **Replace in layouts…** instead.
+Craft's merge asks which field to keep, moves every layout to it, copies the other fields' content into it, and writes a content migration. Commit that migration and your project config, then run them on your other environments. To change the layouts without a migration, use **Replace in layouts…** instead. Matrix and other nested content isn't kept.
 
 ## Checks
 

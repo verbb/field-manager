@@ -141,7 +141,7 @@ class Cloning extends Component
     /**
      * Puts `$to` in place of `$from` in every entry type layout that uses `$from`, as Craft's field merge does:
      * where the old field's name, handle or instructions differ, they're kept as overrides on the new placement,
-     * so authors and templates see the same names. Content isn't copied. Layouts owned by anything other than
+     * so authors and templates see the same names. Values stored with the entry stay in place and belong to the new field. Nested entries and blocks don't. Layouts owned by anything other than
      * an entry type are listed in `skipped` for changing by hand.
      *
      * @return array{replaced: int, skipped: string[]}

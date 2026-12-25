@@ -70,7 +70,7 @@ Each row's menu has:
 - **Clone…**, to [start a new field from it](cloning.md).
 - **Edit tags…**.
 - **Export…**.
-- **Replace in layouts…**, to put another field of the same type in its place in every entry type that uses it. The entry types keep showing the original label and handle, so authors and templates see no change, but content isn't copied. To keep the content, merge the fields instead (see [Health](health.md)). Layouts that don't belong to an entry type are listed for you to change by hand.
+- **Replace in layouts…**, to put another field of the same type in its place in every entry type that uses it. The entry types keep showing the original label and handle, so authors and templates see no change. Values entries already have show in the new field, but fields that hold their own entries or blocks, such as Matrix, start empty. To keep those, merge the fields instead (see [Health](health.md)). Layouts that don't belong to an entry type are listed for you to change by hand.
 - **Delete…**.
 
 **New field** opens Craft's field editor in a slideout, so you stay on the Fields page. If a tag is the selected source, the new field gets that tag, so it shows in the list you were looking at. Craft's own **Settings → Fields** page lists the same fields, if you prefer it.

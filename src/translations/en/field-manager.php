@@ -103,7 +103,7 @@ return [
   'Entry types no section or field uses.' => 'Entry types no section or field uses.',
   'Entry types' => 'Entry types',
   'Every check is turned off.' => 'Every check is turned off.',
-  'Every entry type that uses “{name}” will use the field you choose instead, keeping the same label and handle. Content isn’t copied, so existing values stay with “{name}”. To keep the content, merge the fields from the Health page instead.' => 'Every entry type that uses “{name}” will use the field you choose instead, keeping the same label and handle. Content isn’t copied, so existing values stay with “{name}”. To keep the content, merge the fields from the Health page instead.',
+  'Every entry type that uses “{name}” will use the field you choose instead, keeping the same label and handle. Values entries already have are kept and show in the new field. Fields that hold their own entries or blocks, such as Matrix, start empty. To keep those, merge the fields from the Health page instead.' => 'Every entry type that uses “{name}” will use the field you choose instead, keeping the same label and handle. Values entries already have are kept and show in the new field. Fields that hold their own entries or blocks, such as Matrix, start empty. To keep those, merge the fields from the Health page instead.',
   'Export Data' => 'Export Data',
   'Export fields' => 'Export fields',
   'Export {count} fields' => 'Export {count} fields',

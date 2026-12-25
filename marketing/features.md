@@ -51,7 +51,7 @@ When you're already in Craft's field editor, **Save as a new field** saves your 
 <!-- feature-grid -->
 - :icon[tags] **Tags for organising fields** Group fields with coloured tags, each one a source on the Fields page. Tags are saved in project config, so they deploy with your fields.
 - :icon[edit] **Edit fields in bulk** Change the translation method, searchable setting or instructions of many fields at once.
-- :icon[replace] **Replace a field in every layout** Put another field in a field's place in every entry type that uses it, keeping its label and handle there. Content stays with the original, so merge when you need it too.
+- :icon[replace] **Replace a field in every layout** Put another field in a field's place in every entry type that uses it, keeping its label and handle there. Values that entries already have are kept, but Matrix and other nested content isn't, so merge the fields when you need that too.
 - :icon[alert-triangle] **Know what a change affects** See how many elements hold a value before you delete fields or change how they're translated.
 - :icon[terminal-2] **Console commands** Export fields, dry-run an import, or fail a CI build when a field isn't in any layout.
 - :icon[puzzle] **Room for your own field types** Plugins can teach Field Manager to export, import and clone their field types, and report layouts they store outside Craft.

@@ -405,7 +405,7 @@ export async function replaceField(field: FieldInfo, onDone: () => void, preferr
     replaceParts.field = field;
     replaceParts.onDone = onDone;
     replaceParts.dialog.setAttribute('label', t('Replace “{name}” in layouts', { name: field.name }));
-    replaceParts.note.textContent = t('Every entry type that uses “{name}” will use the field you choose instead, keeping the same label and handle. Content isn’t copied, so existing values stay with “{name}”. To keep the content, merge the fields from the Health page instead.', { name: field.name });
+    replaceParts.note.textContent = t('Every entry type that uses “{name}” will use the field you choose instead, keeping the same label and handle. Values entries already have are kept and show in the new field. Fields that hold their own entries or blocks, such as Matrix, start empty. To keep those, merge the fields from the Health page instead.', { name: field.name });
     replaceParts.target.replaceChildren(...candidates.map((candidate) => element('pk-option', { value: String(candidate.id) }, `${candidate.name} (${candidate.handle})`)));
     replaceParts.target.value = preferredId && candidates.some((candidate) => candidate.id === preferredId) ? String(preferredId) : '';
 

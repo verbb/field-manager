@@ -10,6 +10,7 @@
 - Fixed imports and clones losing a field’s tip and warning.
 - Fixed an error when importing hundreds of fields at once from the Import page.
 - Fixed the `field-manager/export` command’s `--all` option.
+- Fixed the Fields page showing no fields after deleting the last field of the type it was filtered by.
 - Fixed layouts not showing in the Fields page’s sidebar on Craft 5.8.0 and earlier.
 - Fixed entry types used by CKEditor fields being listed as unused.
 

@@ -222,7 +222,9 @@ export function mountFields(root: HTMLElement): void {
     table.setQuery({ search: state.search });
 
     if (typeFilter) {
-        typeFilter.value = typeFilter.querySelector(`pk-option[value="${CSS.escape(state.type)}"]`) ? state.type : '';
+        // The last field of the chosen type may have gone, and its option with it.
+        if (!typeFilter.querySelector(`pk-option[value="${CSS.escape(state.type)}"]`)) state.type = '';
+        typeFilter.value = state.type;
         typeFilter.addEventListener('change', () => {
             state.type = typeFilter.value;
             render();

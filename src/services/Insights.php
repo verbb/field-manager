@@ -173,6 +173,12 @@ class Insights extends Component
             }
 
             $settings = $field->getSettings();
+
+            // Neo keeps block types outside the field's settings.
+            if (is_a($field, 'benf\neo\Field')) {
+                $settings = $this->_withoutUids(FieldManager::$plugin->getFieldHandlers()->getHandler($field)->exportSettings($field, $settings));
+            }
+
             ksort($settings);
             $groups['settings:' . $field::class . ':' . md5(Json::encode($settings))][] = $field;
         }
@@ -575,6 +581,16 @@ class Insights extends Component
         $name = (string)preg_replace('/[\s_-]*\d+$/', '', trim($name));
 
         return mb_strtolower((string)preg_replace('/[^\p{L}\p{N}]+/u', '', $name));
+    }
+
+    /**
+     * Drops what always differs between two copies of the same layouts: their UIDs, and the dates fields were added.
+     */
+    private function _withoutUids(array $settings): array
+    {
+        unset($settings['uid'], $settings['dateAdded'], $settings['cardView'], $settings['thumbFieldKey']);
+
+        return array_map(fn($value) => is_array($value) ? $this->_withoutUids($value) : $value, $settings);
     }
 
     private function _duplicateGroup(array $members, bool $identical, array $usages): array

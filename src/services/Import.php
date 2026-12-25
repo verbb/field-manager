@@ -759,6 +759,7 @@ class Import extends Component
             $state[] = [
                 $item->key,
                 $item->handle,
+                $item->suggestedHandle,
                 $byHandle?->uid,
                 $item->existingFieldId,
                 $byHandle ? $projectConfig->get('fields.' . $byHandle->uid) : null,

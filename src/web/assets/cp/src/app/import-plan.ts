@@ -119,6 +119,18 @@ export function mountImportPlan(root: HTMLElement): void {
     showNames();
     check();
     summarise();
+
+    // Only post what was changed. The rest falls back to the same defaults, and posting it all takes a large import
+    // past PHP's `max_input_vars`.
+    root.closest('form')?.addEventListener('formdata', (event) => {
+        root.querySelectorAll<PlanControl>('[data-plan-item] input[name], [data-plan-item] select[name]').forEach((control) => {
+            const unchanged = control instanceof HTMLSelectElement
+                ? control.selectedOptions[0]?.defaultSelected
+                : control.value === control.defaultValue;
+
+            if (unchanged) event.formData.delete(control.name);
+        });
+    });
 }
 
 /**

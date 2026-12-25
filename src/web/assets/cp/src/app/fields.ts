@@ -8,7 +8,7 @@
 // The Fields page, on Plugin Kit's data table. The table searches, sorts and selects; this narrows its rows by
 // the sidebar source and the type filter, and handles row actions and bulk actions. A layout as the source lists
 // that layout's fields in layout order. A field's name opens it in Craft's field editor.
-import type { DataTableAction, DataTableColumn, DataTableKey, DataTableQuery, DataTableRow } from '@verbb/plugin-kit-web/components/data-table.js';
+import type { DataTableAction, DataTableColumn, DataTableKey, DataTableQuery, DataTableRow, DataTableView } from '@verbb/plugin-kit-web/components/data-table.js';
 import { editField, fieldInfo, refreshPage, safeJson, t, type FieldInfo } from './craft';
 import { bulkEditFields, cloneField, deleteFields, exportFields, newTag, replaceField, tagFields } from './dialogs';
 
@@ -56,6 +56,7 @@ type DataTableElement = HTMLElement & {
     columns: DataTableColumn[];
     rowKey: string;
     query: DataTableQuery;
+    view: DataTableView;
     selectedKeys: DataTableKey[];
     defaultSort: { id: string; direction: 'asc' | 'desc' }[];
     rowLabel: string;
@@ -74,6 +75,9 @@ const state = {
     // All fields and a single layout sort separately, since a layout opens in its own order.
     sort: null as DataTableQuery['sort'] | null,
     layoutSort: null as DataTableQuery['sort'] | null,
+    // Which columns show and their order, also kept separately.
+    view: null as DataTableView | null,
+    layoutView: null as DataTableView | null,
     selected: [] as DataTableKey[],
 };
 
@@ -194,6 +198,7 @@ export function mountFields(root: HTMLElement): void {
             table.rowLabel = layout ? 'label' : 'name';
             table.defaultSort = layout ? [{ id: 'tab', direction: 'asc' }] : [{ id: 'name', direction: 'asc' }];
             table.setQuery({ sort: (layout ? state.layoutSort : state.sort) ?? [] });
+            table.view = (layout ? state.layoutView : state.view) ?? { hiddenColumns: [], columnOrder: [] };
         }
 
         table.rows = layout ? layoutRows(layout).filter(matches) : rows.filter(matches);
@@ -235,6 +240,11 @@ export function mountFields(root: HTMLElement): void {
         const query = (event as CustomEvent<{ query?: DataTableQuery }>).detail?.query ?? table.query;
         state.search = query.search;
         if (mode === 'layout') state.layoutSort = query.sort; else state.sort = query.sort;
+    });
+
+    table.addEventListener('pk-view-change', (event) => {
+        const { view } = (event as CustomEvent<{ view: DataTableView }>).detail;
+        if (mode === 'layout') state.layoutView = view; else state.view = view;
     });
 
     table.addEventListener('pk-selection-change', (event) => {

@@ -5,6 +5,7 @@ use verbb\fieldmanager\FieldManager;
 use verbb\fieldmanager\models\ImportPlan;
 use verbb\fieldmanager\models\Settings;
 use verbb\fieldmanager\services\Cloning;
+use verbb\fieldmanager\services\Import;
 use verbb\fieldmanager\services\Insights;
 use verbb\fieldmanager\services\Usage;
 
@@ -26,12 +27,14 @@ use yii\web\BadRequestHttpException;
 use yii\web\Response;
 use yii\web\UploadedFile;
 
+use Throwable;
+
 class BaseController extends BaseCpController
 {
     // Properties
     // =========================================================================
 
-    protected array $writeActions = ['settings', 'get-field-modal-body', 'clone-field', 'save-field', 'save-as-new-field', 'map-fields', 'import', 'plan-import', 'review-import', 'apply-import', 'bulk-edit', 'replace-field', 'save-tags', 'create-tag', 'settings-tags'];
+    protected array $writeActions = ['settings', 'get-field-modal-body', 'clone-field', 'save-field', 'save-as-new-field', 'map-fields', 'import', 'plan-import', 'review-import', 'apply-import', 'bulk-edit', 'delete-fields', 'replace-field', 'save-tags', 'create-tag', 'settings-tags'];
 
 
     // Public Methods
@@ -395,6 +398,56 @@ class BaseController extends BaseCpController
         $fieldIds = array_map('intval', (array)$this->request->getRequiredBodyParam('fieldIds'));
 
         return $this->asJson(['counts' => FieldManager::$plugin->getInsights()->getValueCounts($fieldIds)]);
+    }
+
+    /**
+     * Deletes several fields in one request, so Craft only writes the project config once.
+     */
+    public function actionDeleteFields(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireAcceptsJson();
+
+        App::maxPowerCaptain();
+
+        $fieldsService = Craft::$app->getFields();
+        $fieldIds = array_unique(array_map('intval', (array)$this->request->getRequiredBodyParam('fieldIds')));
+        $deleted = 0;
+        $failed = [];
+
+        // Someone else might have deleted some already.
+        $fields = array_filter(array_map(static fn(int $id) => $fieldsService->getFieldById($id), $fieldIds));
+
+        // Neo changes the project config for each block type, so if it fails partway, none of that can be saved. Its fields
+        // go last, with everything before them saved first.
+        $isNeo = static fn(FieldInterface $field): bool => $field::class === Import::TYPE_NEO;
+        usort($fields, static fn(FieldInterface $a, FieldInterface $b) => $isNeo($a) <=> $isNeo($b));
+
+        foreach ($fields as $field) {
+            if ($isNeo($field)) {
+                Craft::$app->getProjectConfig()->flush();
+            }
+
+            // Craft only saves the project config if the request finishes, so other errors can't be allowed to stop it.
+            try {
+                $isDeleted = $fieldsService->deleteField($field);
+            } catch (Throwable $e) {
+                if ($isNeo($field)) {
+                    throw $e;
+                }
+
+                FieldManager::error('Could not delete {name} - {error}.', ['name' => $field->name, 'error' => $e->getMessage()]);
+                $isDeleted = false;
+            }
+
+            if ($isDeleted) {
+                $deleted++;
+            } else {
+                $failed[] = $field->name;
+            }
+        }
+
+        return $this->asJson(['deleted' => $deleted, 'failed' => $failed]);
     }
 
     /**

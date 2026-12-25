@@ -124,6 +124,7 @@ test('refuses every action that changes fields', async ({ page }) => {
         'field-manager/fields/save-clone': { originFieldId: id, type: 'craft\\fields\\PlainText', name: 'Read Only Copy', handle: 'readOnlyCopy' },
         'field-manager/base/save-field': { fieldId: id, type: 'craft\\fields\\PlainText', name: 'Renamed', handle: 'lonelyField' },
         'field-manager/base/bulk-edit': { fieldIds: [id], instructions: 'Changed' },
+        'field-manager/base/delete-fields': { fieldIds: [id] },
         'field-manager/base/save-tags': { fieldIds: [id], tags: 'Changed' },
         'field-manager/base/create-tag': { name: 'Changed' },
         'field-manager/health/toggle-check': { check: 'unused', enabled: 0 },

@@ -436,24 +436,36 @@ export async function deleteFields(fields: FieldInfo[], onDone: () => void): Pro
         node.append(message, impact, list, cancel, confirm);
 
         cancel.addEventListener('click', () => { node.open = false; });
+        // Closing the dialog couldn't stop the request, so it stays open until that's done.
+        node.addEventListener('pk-hide', (event) => { if (confirm.hasAttribute('loading')) event.preventDefault(); });
         confirm.addEventListener('click', async () => {
+            // A second click would send the same fields again.
+            if (confirm.hasAttribute('loading')) return;
+
             const parts = deleteParts!;
-            let deleted = 0;
+            const setBusy = (busy: boolean) => {
+                confirm.toggleAttribute('loading', busy);
+                cancel.toggleAttribute('disabled', busy);
+            };
 
-            for (const field of parts.fields) {
-                try {
-                    await window.Craft.sendActionRequest('POST', 'fields/delete-field', { data: { id: field.id } });
-                    deleted++;
-                } catch (error) {
-                    window.Craft.cp.displayError(errorMessage(error) ?? t('Couldn’t delete “{name}”.', { name: field.name }));
-                }
-            }
+            // One request, as Craft writes the whole project config after each one that changes it.
+            setBusy(true);
 
-            node.open = false;
+            try {
+                const response = await window.Craft.sendActionRequest('POST', 'field-manager/base/delete-fields', { data: { fieldIds: parts.fields.map((field) => field.id) } });
+                const deleted = Number(response.data.deleted ?? 0);
+                const failed = Array.isArray(response.data.failed) ? response.data.failed.map(String) : [];
+                node.open = false;
+                failed.forEach((name) => window.Craft.cp.displayError(t('Couldn’t delete “{name}”.', { name })));
 
-            if (deleted) {
-                window.Craft.cp.displaySuccess(deleted === 1 ? t('Field deleted.') : t('{count} fields deleted.', { count: deleted }));
+                if (deleted) window.Craft.cp.displaySuccess(deleted === 1 ? t('Field deleted.') : t('{count} fields deleted.', { count: deleted }));
+
+                // Refresh even if none were, as they might have been deleted elsewhere.
                 parts.onDone();
+            } catch (error) {
+                window.Craft.cp.displayError(errorMessage(error));
+            } finally {
+                setBusy(false);
             }
         });
 

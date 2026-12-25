@@ -34,6 +34,7 @@
 - Fixed the import review suggesting a handle that another field in the file uses.
 - Fixed the alert for fields that couldn’t be imported not showing as an error.
 - Fixed the `field-manager/export` command’s `--all` option.
+- Fixed deleting several fields being slow, and carrying on after Cancel was chosen.
 - Fixed an error on the Fields page when a `defineFieldUsages` event adds a usage without a layout.
 - Fixed the Fields page showing no fields after deleting the last field of the type it was filtered by.
 - Fixed layouts not showing in the Fields page’s sidebar on Craft 5.8.0 and earlier.

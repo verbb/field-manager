@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use craft\events\FieldEvent;
 use craft\fields\PlainText;
+use craft\services\Fields;
 use Tests\Support\AdminUser;
 use Tests\Support\CpActionRequest;
 use Tests\Support\CpRender;
 use Tests\Support\Fixtures;
 use verbb\fieldmanager\FieldManager;
+use yii\base\Event;
 
 function adminAction(string $route, array $body = [], bool $allowAdminChanges = true): array
 {
@@ -121,6 +124,47 @@ it('replaces a field in layouts from the Fields table', function() {
         ->and($result['response']->data['replaced'])->toBe(1);
 });
 
+it('deletes several fields in one request, and skips one that has already gone', function() {
+    $a = Fixtures::plainText();
+    $b = Fixtures::plainText();
+    $kept = Fixtures::plainText();
+
+    $result = adminAction('base/delete-fields', ['fieldIds' => [$a->id, $b->id, 999999]]);
+    $fields = Craft::$app->getFields();
+
+    expect($result['exception'])->toBeNull()
+        ->and($result['response']->data)->toBe(['deleted' => 2, 'failed' => []])
+        ->and($fields->getFieldById($a->id))->toBeNull()
+        ->and($fields->getFieldById($b->id))->toBeNull()
+        ->and($fields->getFieldById($kept->id))->not->toBeNull();
+});
+
+it('carries on deleting fields when one can’t be deleted', function() {
+    $a = Fixtures::plainText();
+    $guarded = Fixtures::plainText(['name' => 'Guarded Field']);
+    $c = Fixtures::plainText();
+    $guard = function(FieldEvent $event) use ($guarded) {
+        if ($event->field->id === $guarded->id) {
+            throw new RuntimeException('Guarded.');
+        }
+    };
+
+    Event::on(Fields::class, Fields::EVENT_BEFORE_DELETE_FIELD, $guard);
+
+    try {
+        $result = adminAction('base/delete-fields', ['fieldIds' => [$a->id, $guarded->id, $c->id]]);
+    } finally {
+        Event::off(Fields::class, Fields::EVENT_BEFORE_DELETE_FIELD, $guard);
+    }
+
+    $fields = Craft::$app->getFields();
+
+    expect($result['exception'])->toBeNull()
+        ->and($result['response']->data)->toBe(['deleted' => 2, 'failed' => ['Guarded Field']])
+        ->and($fields->getFieldById($guarded->id))->not->toBeNull()
+        ->and($fields->getFieldById($c->id))->toBeNull();
+});
+
 it('blocks Phase 3 changes where admin changes are off', function(string $route) {
     $field = Fixtures::plainText();
     $other = Fixtures::plainText();
@@ -128,4 +172,4 @@ it('blocks Phase 3 changes where admin changes are off', function(string $route)
     $result = adminAction($route, ['fieldIds' => [$field->id], 'fieldId' => $field->id, 'replacementId' => $other->id, 'tags' => 'x', 'searchable' => '1', 'enabledChecks' => []], allowAdminChanges: false);
 
     expect($result['status'])->toBe(403);
-})->with(['bulk edit' => 'base/bulk-edit', 'replace' => 'base/replace-field', 'tags' => 'base/save-tags', 'checks' => 'health/save-checks']);
+})->with(['bulk edit' => 'base/bulk-edit', 'delete' => 'base/delete-fields', 'replace' => 'base/replace-field', 'tags' => 'base/save-tags', 'checks' => 'health/save-checks']);

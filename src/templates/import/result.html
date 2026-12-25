@@ -35,7 +35,7 @@
 {% block done %}
     <div class="field-manager-import-alerts">
         {% if result.failed %}
-            <pk-alert variant="danger">{{ '{count, plural, =1{# field} other{# fields}} couldn’t be imported. The others were imported as listed.' | t('field-manager', { count: result.failed | length }) }}</pk-alert>
+            <pk-alert variant="error">{{ '{count, plural, =1{# field} other{# fields}} couldn’t be imported. The others were imported as listed.' | t('field-manager', { count: result.failed | length }) }}</pk-alert>
         {% else %}
             <pk-alert variant="success">{{ 'Import complete.' | t('field-manager') }}</pk-alert>
         {% endif %}

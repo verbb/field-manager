@@ -736,7 +736,12 @@ body.ltr .rightalign {
     transform: translateY(-50%) rotate(-45deg);
 }
 
-.field-manager-source-group-collapsed > ul {
+/* Craft 5.8.0 and earlier hide lists nested in the sidebar. */
+#sidebar .field-manager-source-group > ul {
+    display: block;
+}
+
+#sidebar .field-manager-source-group-collapsed > ul {
     display: none;
 }
 

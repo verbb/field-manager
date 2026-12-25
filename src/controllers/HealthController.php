@@ -81,6 +81,7 @@ class HealthController extends BaseCpController
             'passed' => $passed,
             'waiting' => $waiting,
             'disabled' => $disabled,
+            'checksOverridden' => $this->_areChecksOverridden(),
             'duplicateGroups' => $insights->getDuplicateGroups(),
             'fields' => $this->_fieldDetails($insights->getFillRates()),
             'tags' => array_column($plugin->getTags()->getAllTags(), null, 'name'),
@@ -110,6 +111,10 @@ class HealthController extends BaseCpController
     {
         $this->requirePostRequest();
 
+        if ($this->_areChecksOverridden()) {
+            return $this->asFailure(Craft::t('field-manager', 'The disabledHealthChecks setting in the config/field-manager.php file sets which checks run, so they can’t be turned on or off here.'));
+        }
+
         $plugin = FieldManager::$plugin;
         $check = (string)$this->request->getRequiredBodyParam('check');
         $enabled = (bool)$this->request->getBodyParam('enabled', false);
@@ -138,6 +143,10 @@ class HealthController extends BaseCpController
     {
         $this->requirePostRequest();
 
+        if ($this->_areChecksOverridden()) {
+            return $this->asFailure(Craft::t('field-manager', 'The disabledHealthChecks setting in the config/field-manager.php file sets which checks run, so they can’t be turned on or off here.'));
+        }
+
         $plugin = FieldManager::$plugin;
         $enabled = (array)$this->request->getBodyParam('enabledChecks', []);
         $disabled = array_values(array_diff(array_keys($plugin->getInsights()->getCheckDefinitions()), $enabled));
@@ -152,6 +161,16 @@ class HealthController extends BaseCpController
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Whether a config file sets which checks run, which the control panel can't change.
+     */
+    private function _areChecksOverridden(): bool
+    {
+        $config = Craft::$app->getConfig()->getConfigFromFile('field-manager');
+
+        return is_array($config) && isset($config['disabledHealthChecks']);
+    }
 
     /**
      * What the page's actions need to know about each field, keyed by field ID, with its fill rate when fill rates

@@ -52,6 +52,7 @@
 - Fixed Health saying Craft can’t merge some Matrix fields that it can.
 - Fixed Health offering to merge fields that Craft can’t merge because they’re in the same layout.
 - Fixed Health treating Neo fields with different block types as identical.
+- Fixed Health offering to turn checks on and off when a config file sets them.
 
 ## 4.2.0 - 2026-12-24
 

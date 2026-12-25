@@ -63,6 +63,7 @@
 {% endblock %}
 
 {% block blockContent %}
+{% set canToggleChecks = canMakeChanges and not checksOverridden %}
 
 <div class="field-manager-health" data-field-manager-health>
     <div class="field-manager-health-checks">
@@ -90,7 +91,7 @@
                                 <span>{{ check.label }}</span>
                                 <span class="field-manager-muted">{{ check.description }}</span>
                             </span>
-                            {% if canMakeChanges %}<button type="button" class="btn small field-manager-btn-quiet" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off' | t('field-manager') }}</button>{% endif %}
+                            {% if canToggleChecks %}<button type="button" class="btn small field-manager-btn-quiet" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off' | t('field-manager') }}</button>{% endif %}
                         </li>
                     {% endfor %}
                 </ul>
@@ -124,7 +125,7 @@
                         {% endif %}
                     </span>
 
-                    {% if canMakeChanges %}
+                    {% if canToggleChecks %}
                         <button type="button" class="btn action-btn menubtn field-manager-check-menu" aria-label="{{ 'Options for {check}' | t('field-manager', { check: check.label }) }}" aria-controls="field-manager-check-menu-{{ check.handle }}" data-disclosure-trigger></button>
                         <div id="field-manager-check-menu-{{ check.handle }}" class="menu menu--disclosure">
                             <ul>
@@ -285,7 +286,7 @@
                                 <span>{{ check.label }}</span>
                                 <span class="field-manager-muted">{{ 'None found' | t('field-manager') }}</span>
                             </span>
-                            {% if canMakeChanges %}<button type="button" class="btn small field-manager-btn-quiet" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off' | t('field-manager') }}</button>{% endif %}
+                            {% if canToggleChecks %}<button type="button" class="btn small field-manager-btn-quiet" data-check-toggle="{{ check.handle }}" data-enabled="0">{{ 'Turn off' | t('field-manager') }}</button>{% endif %}
                         </li>
                     {% endfor %}
                 </ul>
@@ -303,11 +304,15 @@
                                 <span>{{ check.label }}</span>
                                 <span class="field-manager-muted">{{ check.description }}</span>
                             </span>
-                            {% if canMakeChanges %}<button type="button" class="btn small" data-check-toggle="{{ check.handle }}" data-enabled="1">{{ 'Turn on' | t('field-manager') }}</button>{% endif %}
+                            {% if canToggleChecks %}<button type="button" class="btn small" data-check-toggle="{{ check.handle }}" data-enabled="1">{{ 'Turn on' | t('field-manager') }}</button>{% endif %}
                         </li>
                     {% endfor %}
                 </ul>
             </div>
+        {% endif %}
+
+        {% if checksOverridden %}
+            <p class="field-manager-muted">{{ 'The disabledHealthChecks setting in the config/field-manager.php file sets which checks run, so they can’t be turned on or off here.' | t('field-manager') }}</p>
         {% endif %}
     </div>
 </div>

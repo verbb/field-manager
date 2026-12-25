@@ -295,6 +295,7 @@ return [
   'The below layouts belong to {elementGroup} that no longer exist.' => 'The below layouts belong to {elementGroup} that no longer exist.',
   'The color of the tag’s dot.' => 'The color of the tag’s dot.',
   'The copy can share {name}’s entry types, or get its own copies to change without affecting {name}.' => 'The copy can share {name}’s entry types, or get its own copies to change without affecting {name}.',
+  'The disabledHealthChecks setting in the config/field-manager.php file sets which checks run, so they can’t be turned on or off here.' => 'The disabledHealthChecks setting in the config/field-manager.php file sets which checks run, so they can’t be turned on or off here.',
   'The other site needs any field you untick, or the fields that use it won’t import.' => 'The other site needs any field you untick, or the fields that use it won’t import.',
   'The “{type}” field type isn’t installed on this site.' => 'The “{type}” field type isn’t installed on this site.',
   'There are no other fields of this type to put in its place.' => 'There are no other fields of this type to put in its place.',

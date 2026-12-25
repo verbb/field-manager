@@ -13,6 +13,7 @@
 - Fixed an error when importing hundreds of fields at once from the Import page.
 - Fixed the import review not warning about nested fields that can’t be imported.
 - Fixed the import review suggesting choices it doesn’t offer when a handle belongs to another type of field.
+- Fixed the import review suggesting a handle that another field in the file uses.
 - Fixed the alert for fields that couldn’t be imported not showing as an error.
 - Fixed the `field-manager/export` command’s `--all` option.
 - Fixed an error on the Fields page when a `defineFieldUsages` event adds a usage without a layout.

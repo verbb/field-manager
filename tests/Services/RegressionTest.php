@@ -79,6 +79,19 @@ it('imports a Matrix field listed before the fields it uses', function() {
         ->and($result->error)->toBeNull();
 });
 
+it('suggests a handle that no other field in the file uses', function() {
+    $field = Fixtures::plainText();
+    $export = FieldManager::$plugin->getExport()->export([$field->id]);
+    $export[0]['uid'] = \craft\helpers\StringHelper::UUID();
+    $export[] = ['uid' => \craft\helpers\StringHelper::UUID(), 'handle' => $field->handle . '2'] + $export[0];
+
+    $import = FieldManager::$plugin->getImport();
+    $item = $import->createPlan($import->getData(json_encode($export)))->items[0];
+
+    expect($item->status)->toBe(ImportPlanItem::STATUS_CONFLICT)
+        ->and($item->suggestedHandle)->not->toBe($field->handle . '2');
+});
+
 it('moves conditions to the new field when a field is replaced in layouts', function() {
     $old = Fixtures::plainText();
     $new = Fixtures::plainText();

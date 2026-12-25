@@ -155,10 +155,15 @@ class Import extends Component
         $fieldsService = Craft::$app->getFields();
         $handlers = FieldManager::$plugin->getFieldHandlers();
         $sourceUids = [];
+        $handlesInFile = [];
 
         foreach ($data as $fieldInfo) {
             if (is_array($fieldInfo) && is_string($fieldInfo['uid'] ?? null)) {
                 $sourceUids[$fieldInfo['uid']] = true;
+            }
+
+            if (is_array($fieldInfo) && is_string($fieldInfo['handle'] ?? null)) {
+                $handlesInFile[] = $fieldInfo['handle'];
             }
         }
 
@@ -217,7 +222,7 @@ class Import extends Component
                 $item->changes = array_column($item->diff, 'setting');
                 $item->status = $item->changes ? ImportPlanItem::STATUS_CHANGED : ImportPlanItem::STATUS_UNCHANGED;
                 // It can also come in as a copy beside the field here, under a free handle.
-                $item->suggestedHandle = $this->_availableFieldHandle($item->handle);
+                $item->suggestedHandle = $this->_availableFieldHandle($item->handle, $handlesInFile);
                 $item->actions = $item->changes
                     ? [ImportPlanItem::ACTION_MAP, ImportPlanItem::ACTION_UPDATE, ImportPlanItem::ACTION_CREATE, ImportPlanItem::ACTION_SKIP]
                     : [ImportPlanItem::ACTION_MAP, ImportPlanItem::ACTION_CREATE, ImportPlanItem::ACTION_SKIP];
@@ -232,7 +237,7 @@ class Import extends Component
                 $item->existingFieldName = $byHandle->name;
                 $item->matchedBy = 'handle';
                 $item->status = ImportPlanItem::STATUS_CONFLICT;
-                $item->suggestedHandle = $this->_availableFieldHandle($item->handle);
+                $item->suggestedHandle = $this->_availableFieldHandle($item->handle, $handlesInFile);
 
                 if ($byHandle::class === $type) {
                     $item->diff = $this->_compareWithField($fieldInfo, $settings, $byHandle);
@@ -833,13 +838,14 @@ class Import extends Component
         return 'field-manager:import:' . (Craft::$app->getUser()->getId() ?? 0) . ':' . $id;
     }
 
-    private function _availableFieldHandle(string $handle): string
+    private function _availableFieldHandle(string $handle, array $handlesInFile): string
     {
         $fieldsService = Craft::$app->getFields();
         $candidate = $handle;
         $i = 2;
 
-        while ($fieldsService->getFieldByHandle($candidate)) {
+        // Another field in the file may need the next number itself.
+        while ($fieldsService->getFieldByHandle($candidate) || ($candidate !== $handle && in_array($candidate, $handlesInFile, true))) {
             $candidate = $handle . $i++;
         }
 

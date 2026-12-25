@@ -81,7 +81,8 @@ class FieldManager extends Plugin
 
     public function getPluginName(): string
     {
-        return Craft::t('field-manager', $this->getSettings()->pluginName);
+        // An empty name would leave the navigation item with only its icon.
+        return Craft::t('field-manager', trim($this->getSettings()->pluginName) ?: 'Field Manager');
     }
 
     public function getCpNavItem(): ?array

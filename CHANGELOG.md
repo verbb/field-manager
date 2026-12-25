@@ -14,6 +14,7 @@
 - Fixed layouts not showing in the Fields page’s sidebar on Craft 5.8.0 and earlier.
 - Fixed column choices on the Fields page resetting after a change.
 - Fixed tagged fields sorting in the wrong place by name.
+- Fixed a blank navigation item when the Plugin Name setting is empty.
 - Fixed fields losing a tag when another tag was renamed to match it.
 - Fixed tags with a numeric name losing their colour on the Fields page.
 - Fixed entry types used by CKEditor fields being listed as unused.

@@ -8,7 +8,9 @@ use verbb\fieldmanager\models\FieldContext;
 use Craft;
 use craft\base\Field;
 use craft\base\FieldInterface;
+use craft\helpers\Json;
 use craft\models\EntryType;
+use craft\models\FieldLayout;
 
 use yii\base\Component;
 
@@ -169,12 +171,24 @@ class Cloning extends Component
                 continue;
             }
 
+            // Building the config builds the conditions, and some of those need the old field to be in the layout.
+            $layout->getConfig();
+
             foreach ($matches as $element) {
                 $element->label = $this->_override($to->name, $from->name, $element->label);
                 $element->handle = $this->_override($to->handle, $from->handle, $element->handle);
                 $element->instructions = $this->_override($to->instructions, $from->instructions, $element->instructions);
                 $element->setField($to);
             }
+
+            // Conditions and card settings in the layout can refer to the field too.
+            $config = Json::decode(str_replace($from->uid, $to->uid, Json::encode($layout->getConfig())));
+            $newLayout = FieldLayout::createFromConfig($config);
+            $newLayout->id = $layout->id;
+            $newLayout->uid = $layout->uid;
+            $newLayout->type = $layout->type;
+            $newLayout->provider = $entryType;
+            $entryType->setFieldLayout($newLayout);
 
             if ($entries->saveEntryType($entryType)) {
                 $replaced++;

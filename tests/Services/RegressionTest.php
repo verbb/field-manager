@@ -79,6 +79,31 @@ it('imports a Matrix field listed before the fields it uses', function() {
         ->and($result->error)->toBeNull();
 });
 
+it('moves conditions to the new field when a field is replaced in layouts', function() {
+    $old = Fixtures::plainText();
+    $new = Fixtures::plainText();
+    $dependent = Fixtures::plainText();
+    $entryType = Fixtures::entryType('Conditional', [$old, $dependent]);
+    [$oldElement, $dependentElement] = $entryType->getFieldLayout()->getCustomFieldElements();
+
+    $condition = \craft\elements\Entry::createCondition();
+    $condition->fieldLayouts = [$entryType->getFieldLayout()];
+    $condition->addConditionRule(Craft::$app->getConditions()->createConditionRule([
+        'class' => TextFieldConditionRule::class,
+        'fieldUid' => $old->uid,
+        'layoutElementUid' => $oldElement->uid,
+        'operator' => '=',
+        'value' => 'show',
+    ]));
+    $dependentElement->setElementCondition($condition);
+    Craft::$app->getEntries()->saveEntryType($entryType);
+
+    FieldManager::$plugin->getCloning()->replaceFieldInLayouts($old, $new);
+    $config = json_encode(Craft::$app->getProjectConfig()->get("entryTypes.$entryType->uid"));
+
+    expect($config)->toContain('TextFieldConditionRule')->toContain($new->uid)->not->toContain($old->uid);
+});
+
 it('counts a field used twice in a layout by either use', function() {
     $field = Fixtures::field(Number::class);
     $entryType = Fixtures::entryType('Used Twice', [$field]);
@@ -139,6 +164,34 @@ it('finds the fields that a failed import already created when it’s tried agai
         ->and($retry->items[1]->actions)->not->toContain(ImportPlanItem::ACTION_SKIP)
         ->and($second->applied[$matrixItem->key]['action'])->toBe(ImportPlanItem::ACTION_MAP)
         ->and(implode(' ', $second->warnings))->toContain($second->applied[$textItem->key]['name']);
+});
+
+it('replaces a Money field that a condition checks', function() {
+    $old = Fixtures::field(\craft\fields\Money::class);
+    $new = Fixtures::field(\craft\fields\Money::class);
+    $dependent = Fixtures::plainText();
+    $entryType = Fixtures::entryType('Priced', [$old, $dependent]);
+    [$oldElement, $dependentElement] = $entryType->getFieldLayout()->getCustomFieldElements();
+
+    $condition = \craft\elements\Entry::createCondition();
+    $condition->fieldLayouts = [$entryType->getFieldLayout()];
+    $condition->addConditionRule($condition->createConditionRule([
+        'class' => \craft\fields\conditions\MoneyFieldConditionRule::class,
+        'fieldUid' => $old->uid,
+        'layoutElementUid' => $oldElement->uid,
+        'operator' => '>',
+        'value' => '10',
+    ]));
+    $dependentElement->setElementCondition($condition);
+    Craft::$app->getEntries()->saveEntryType($entryType);
+
+    // As in a new request, where the condition hasn't been built yet.
+    Craft::$app->getEntries()->refreshEntryTypes();
+    Craft::$app->set('fields', \craft\services\Fields::class);
+    $result = FieldManager::$plugin->getCloning()->replaceFieldInLayouts(Craft::$app->getFields()->getFieldById($old->id), Craft::$app->getFields()->getFieldById($new->id));
+
+    expect($result['replaced'])->toBe(1)
+        ->and(json_encode(Craft::$app->getProjectConfig()->get("entryTypes.$entryType->uid")))->toContain('MoneyFieldConditionRule')->toContain($new->uid)->not->toContain($old->uid);
 });
 
 it('imports two Matrix fields that use each other', function() {

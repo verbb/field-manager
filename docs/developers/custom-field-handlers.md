@@ -108,6 +108,14 @@ Returns the exported settings that would run as code on the importing site, each
 :::
 
 ::: reference
+### `replaceMissingReferences()`
+
+Returns the exported settings with anything this site doesn't have settled, such as the UID of a volume or entry type. It gets the field being updated, or `null` for a new one, so an update can keep what that field uses. Add a message to `$warnings` for the import review and results. It runs for the review as well, so it can't create or save anything. The default returns the settings as they are.
+
+**Returns:** `array`
+:::
+
+::: reference
 ### `prepareImport()`
 
 Turns exported settings into settings for the new field. Record anything you create on the `FieldContext`, such as `$context->createdLayoutIds`, so Field Manager can remove it if the field fails to save. `prepareImportedLayout()` prepares an exported layout config for you.

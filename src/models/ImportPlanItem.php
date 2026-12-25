@@ -76,6 +76,11 @@ class ImportPlanItem extends Model
     public array $keptBlockTypes = [];
 
     /**
+     * What else to know before importing this field, such as entry types it uses that aren't on this site.
+     */
+    public array $warnings = [];
+
+    /**
      * Settings that would run as code on this site, such as JavaScript, CSS, Twig or a template path, each as
      * `['label' => string, 'code' => string]`. Creating or updating the field needs `$allowCode` in `applyPlan()`.
      */

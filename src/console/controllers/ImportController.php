@@ -105,6 +105,10 @@ class ImportController extends Controller
                 $this->stdout('           block types kept here, though they aren’t in the file: ' . implode(', ', $item->keptBlockTypes) . PHP_EOL, Console::FG_YELLOW);
             }
 
+            foreach ($item->warnings as $warning) {
+                $this->stdout('           ' . $warning . PHP_EOL, Console::FG_YELLOW);
+            }
+
             if ($item->strippedSettings) {
                 $this->stdout('           left out of the export: ' . implode(', ', $item->strippedSettings) . ' (set these after importing)' . PHP_EOL, Console::FG_YELLOW);
             }

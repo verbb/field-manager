@@ -362,3 +362,86 @@ it('keeps a Neo block type in its place, and then finds nothing different', func
         ->and($order())->toBe($before)
         ->and(FieldManager::$plugin->getImport()->createPlan($export)->items[0]->changes)->toBe([]);
 });
+
+it('keeps a CKEditor field’s entry types when the file’s aren’t here', function() {
+    $entryType = Fixtures::entryType('Story');
+    $field = Fixtures::field(\craft\ckeditor\Field::class, ['entryTypes' => [$entryType->uid]]);
+    $export = fromAnotherProject(exportOf($field));
+    $export[0]['instructions'] = 'From the file';
+    $item = FieldManager::$plugin->getImport()->createPlan($export)->items[0];
+    $result = applyTo($export, ImportPlanItem::ACTION_UPDATE);
+    $updated = Craft::$app->getFields()->getFieldById($field->id);
+
+    expect($item->changes)->toBe(['instructions'])
+        ->and($item->warnings)->toHaveCount(2)
+        ->and($item->warnings[0])->toContain('1 entry type ')
+        ->and($result->warnings)->toHaveCount(1)
+        ->and($updated->instructions)->toBe('From the file')
+        ->and(array_map(static fn($type) => $type->uid, $updated->getEntryTypes()))->toBe([$entryType->uid]);
+});
+
+it('says which entry types a new CKEditor field arrives without', function() {
+    $field = Fixtures::field(\craft\ckeditor\Field::class, ['entryTypes' => [Fixtures::entryType('Story')->uid, Fixtures::entryType('Quote')->uid]]);
+    $export = fromAnotherProject(exportOf($field));
+    $export[0]['handle'] .= 'New';
+    $item = FieldManager::$plugin->getImport()->createPlan($export)->items[0];
+    $result = applyTo($export, ImportPlanItem::ACTION_CREATE);
+
+    expect($item->status)->toBe(ImportPlanItem::STATUS_NEW)
+        ->and($item->warnings[0])->toContain('2 entry types ')
+        ->and($result->getIsSuccessful())->toBeTrue()
+        ->and($result->warnings)->toHaveCount(1);
+});
+
+it('compares a CKEditor field’s entry types, and replaces them when the file’s are here', function() {
+    $story = Fixtures::entryType('Story');
+    $quote = Fixtures::entryType('Quote');
+    $field = Fixtures::field(\craft\ckeditor\Field::class, ['entryTypes' => [$story->uid]]);
+    $export = exportOf($field);
+    $same = FieldManager::$plugin->getImport()->createPlan($export)->items[0];
+    $export[0]['settings']['entryTypes'] = [$quote->uid];
+    $changed = FieldManager::$plugin->getImport()->createPlan($export)->items[0];
+    applyTo($export, ImportPlanItem::ACTION_UPDATE);
+
+    expect($same->status)->toBe(ImportPlanItem::STATUS_UNCHANGED)
+        ->and($same->warnings)->toBe([])
+        ->and($changed->diff)->toBe([['setting' => 'entryTypes', 'here' => "Story ($story->handle)", 'file' => "Quote ($quote->handle)"]])
+        ->and($changed->warnings)->toBe([])
+        ->and(Craft::$app->getFields()->getFieldById($field->id)->getEntryTypes()[0]->uid)->toBe($quote->uid);
+});
+
+it('keeps an Entries field’s sections when the file’s aren’t here, and adds the ones that are', function() {
+    $here = 'section:' . Fixtures::section(Fixtures::entryType('News'))->uid;
+    $also = 'section:' . Fixtures::section(Fixtures::entryType('Events'))->uid;
+    $field = Fixtures::field(\craft\fields\Entries::class, ['sources' => [$here]]);
+    $export = exportOf($field);
+    $export[0]['settings']['sources'] = ['section:' . StringHelper::UUID(), $also];
+    $export[0]['settings']['maxRelations'] = 3;
+    $result = applyTo($export, ImportPlanItem::ACTION_UPDATE);
+    $updated = Craft::$app->getFields()->getFieldById($field->id);
+
+    expect($updated->sources)->toBe([$here, $also])
+        ->and($updated->maxRelations)->toBe(3)
+        ->and($result->warnings[0])->toContain('1 section ');
+});
+
+it('keeps an Assets field’s whole location when the file’s volume isn’t here', function() {
+    $here = 'volume:' . StringHelper::UUID();
+    $gone = 'volume:' . StringHelper::UUID();
+    $restricted = ['restrictLocation' => true, 'restrictedLocationSource' => $here, 'restrictedLocationSubpath' => 'here'];
+    $open = ['restrictLocation' => false, 'sources' => [$here], 'defaultUploadLocationSource' => $here, 'defaultUploadLocationSubpath' => 'here'];
+    $handler = FieldManager::$plugin->getFieldHandlers()->getHandler(\craft\fields\Assets::class);
+    $update = static function(array $current, array $file) use ($handler, $here, $gone): array {
+        $file = json_decode(str_replace([$here, '"here"'], [$gone, '"file"'], json_encode($file)), true);
+        $settings = (new \craft\fields\Assets($file))->getSettings();
+
+        return $handler->replaceMissingReferences($settings, new \craft\fields\Assets($current));
+    };
+
+    // Whichever way the file limits the field, this site's field still has a volume to upload to.
+    expect($update($open, $open))->toMatchArray($open)
+        ->and($update($open, $restricted))->toMatchArray($open)
+        ->and($update($restricted, $open))->toMatchArray($restricted)
+        ->and($update($restricted, $restricted))->toMatchArray($restricted)
+        ->and($update($restricted, ['restrictLocation' => false, 'sources' => [$here]]))->toMatchArray($restricted);
+});

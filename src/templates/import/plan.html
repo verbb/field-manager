@@ -164,6 +164,10 @@
                                                 <p>{{ 'Kept here, though they aren’t in the file: {blockTypes}.' | t('field-manager', { blockTypes: item.keptBlockTypes | join(', ') }) }}</p>
                                             {% endif %}
 
+                                            {% for warning in item.warnings %}
+                                                <p class="warning">{{ warning }}</p>
+                                            {% endfor %}
+
                                             {% if item.strippedSettings %}
                                                 <p>{{ 'Left out of the export because they looked like credentials: {settings}. Set them on this site after importing.' | t('field-manager', { settings: item.strippedSettings | join(', ') }) }}</p>
                                             {% endif %}

@@ -15,6 +15,7 @@ use verbb\fieldmanager\models\ImportResult;
 
 use Craft;
 use craft\base\FieldInterface;
+use craft\ckeditor\Field as CkEditorField;
 use craft\fieldlayoutelements\CustomField;
 use craft\fields\Color;
 use craft\fields\Matrix;
@@ -229,6 +230,12 @@ class Import extends Component
             $byUid = $byCreated ?? ($item->sourceUid ? $fieldsService->getFieldByUid($item->sourceUid) : null);
             $byHandle = $item->handle !== '' ? $fieldsService->getFieldByHandle($item->handle) : null;
 
+            // The field here that an update would change. Settings are compared as they'd be saved to it.
+            $matched = $byUid && $byUid::class === $type ? $byUid : ($byHandle && $byHandle::class === $type ? $byHandle : null);
+            $newWarnings = [];
+            $this->_settingsForSite($type, $settings, null, $newWarnings);
+            $settings = $this->_settingsForSite($type, $settings, $matched, $item->warnings);
+
             if ($byUid && $byUid::class === $type) {
                 // The same field, exported from this install or a copy of it.
                 $item->existingFieldId = $byUid->id;
@@ -269,6 +276,11 @@ class Import extends Component
             } else {
                 $item->status = ImportPlanItem::STATUS_NEW;
                 $item->actions = [ImportPlanItem::ACTION_CREATE, ImportPlanItem::ACTION_SKIP];
+            }
+
+            // A new field can also be created beside the one here, which may need something else said.
+            if ($item->status !== ImportPlanItem::STATUS_UNCHANGED) {
+                $item->warnings = array_values(array_unique([...$item->warnings, ...$newWarnings]));
             }
 
             $items[] = $item;
@@ -627,14 +639,19 @@ class Import extends Component
 
         $this->_context = $context;
         $context->existingField = $existing;
+        $warnings = [];
 
         try {
-            $settings = $handler->prepareImport($fieldInfo, $this->_addMissingSettings($type, $settings, $existing), $context);
+            $settings = $handler->prepareImport($fieldInfo, $this->_settingsForSite($type, $settings, $existing, $warnings), $context);
             $field = $fieldsService->createField($fieldConfig + ['settings' => $settings]);
 
             // Send off to Craft's native fieldSave service for heavy lifting.
             if ($fieldsService->saveField($field)) {
                 $context->resetCreated();
+
+                foreach ($warnings as $warning) {
+                    $context->warnings[] = $field->name . ': ' . $warning;
+                }
 
                 return [[], $field];
             }
@@ -652,6 +669,21 @@ class Import extends Component
         $this->_logFailure($fieldInfo, $errors);
 
         return [$errors, null];
+    }
+
+    /**
+     * Returns the settings from the file as they'd be saved on this site, before any nested definitions are created.
+     *
+     * @param FieldInterface|null $existing The field being updated, or `null` for a new one.
+     * @param string[] $warnings Filled with what to tell the person importing.
+     */
+    private function _settingsForSite(string $type, array $settings, ?FieldInterface $existing, array &$warnings): array
+    {
+        $settings = $this->_addMissingSettings($type, $settings, $existing);
+        $handler = FieldManager::$plugin->getFieldHandlers()->getHandler($type);
+
+        // Handlers only have to implement the interface, which doesn't include this.
+        return $handler instanceof FieldHandler ? $handler->replaceMissingReferences($settings, $existing, $warnings) : $settings;
     }
 
     /**
@@ -730,10 +762,11 @@ class Import extends Component
 
     /**
      * Lists the settings an imported field would change on an existing one, with both values.
+     *
+     * @param array $settings From `_settingsForSite()`.
      */
     private function _compareWithField(array $fieldInfo, array $settings, FieldInterface $field, array $fieldHandles): array
     {
-        $settings = $this->_addMissingSettings($field::class, $settings, $field);
         $changes = [];
 
         foreach (['name', 'instructions', 'searchable', 'translationMethod', 'translationKeyFormat', ...Cloning::newerFieldAttributes()] as $attribute) {
@@ -783,6 +816,12 @@ class Import extends Component
             }
         }
 
+        // A CKEditor field only has its entry types' UIDs, so look up their names.
+        if ($field instanceof CkEditorField && is_array($settings['entryTypes'] ?? null) && is_array($current['entryTypes'] ?? null)) {
+            $settings['entryTypes'] = $this->_nameEntryTypes($settings['entryTypes']);
+            $current['entryTypes'] = $this->_nameEntryTypes($current['entryTypes']);
+        }
+
         // An entry type gives its Neo block type a name, colour and layout, which an update leaves alone.
         if ($field instanceof NeoField && is_array($settings['blockTypes'] ?? null)) {
             $shared = array_column(array_filter($field->getBlockTypes(), static fn($blockType) => !empty($blockType->entryTypeId)), 'handle', 'handle');
@@ -825,6 +864,20 @@ class Import extends Component
         }
 
         return $changes;
+    }
+
+    /**
+     * Adds the names and handles of entry types that a field refers to by UID.
+     */
+    private function _nameEntryTypes(array $entryTypes): array
+    {
+        return array_map(static function(mixed $config): array {
+            $config = is_array($config) ? $config : ['uid' => (string)$config];
+            $uid = is_string($config['uid'] ?? null) ? $config['uid'] : '';
+            $entryType = $uid !== '' ? Craft::$app->getEntries()->getEntryTypeByUid($uid) : null;
+
+            return $config + ['name' => $entryType?->name ?? $uid, 'handle' => $entryType?->handle ?? '', 'usage' => $config];
+        }, $entryTypes);
     }
 
     /**
@@ -939,7 +992,7 @@ class Import extends Component
             $items[$handle !== '' ? $handle : $name] = [
                 'label' => $handle !== '' ? "$name ($handle)" : $name,
                 'data' => match ($key) {
-                    'entryTypes' => ['group' => $definition['group'] ?? null, 'description' => $definition['overrides']['description'] ?? null],
+                    'entryTypes' => ['group' => $definition['group'] ?? null, 'description' => $definition['overrides']['description'] ?? null] + ($definition['usage'] ?? []),
                     'blockTypes' => ['fieldLayout' => $this->_comparableLayout($definition['fieldLayout'] ?? [], $fieldHandles)] + $definition,
                     default => $definition,
                 },

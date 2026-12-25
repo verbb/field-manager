@@ -80,6 +80,18 @@ abstract class FieldHandler extends Component implements FieldHandlerInterface
         return $code;
     }
 
+    /**
+     * Settles settings that refer to something this site doesn't have, such as an entry type or a volume. An update
+     * keeps what the existing field has instead. It's used for the import review as well, so it can't change anything.
+     *
+     * @param FieldInterface|null $existing The field being updated, or `null` for a new one.
+     * @param string[] $warnings Filled with what to tell the person importing.
+     */
+    public function replaceMissingReferences(array $settings, ?FieldInterface $existing, array &$warnings = []): array
+    {
+        return $settings;
+    }
+
     public function prepareImport(array $fieldInfo, array $settings, FieldContext $context): array
     {
         return $settings;
@@ -295,6 +307,60 @@ abstract class FieldHandler extends Component implements FieldHandlerInterface
         $remaining = preg_replace('/(?<!\{)\{\s*[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\s*\}(?!\})/', '', $template);
 
         return $remaining === null || str_contains($remaining, '{') || str_contains($remaining, '}');
+    }
+
+    /**
+     * Returns a setting's value for this site. An update that refers to something missing keeps the existing field's
+     * value, and a list also gets anything new from the file that is here.
+     *
+     * @param mixed $value One reference or a list of them, from the file.
+     * @param callable $getUid Returns the UID an item refers to, or `null` if it isn't a reference that needs checking.
+     * @param callable $isHere Whether this site has something with that UID.
+     * @param array<string, bool> $missing Filled with the missing UIDs, as keys.
+     */
+    protected function resolveReferences(mixed $value, ?FieldInterface $existing, mixed $current, callable $getUid, callable $isHere, array &$missing): mixed
+    {
+        $items = is_array($value) ? $value : [$value];
+        $currentItems = is_array($current) ? $current : [$current];
+        $uids = array_filter(array_map($getUid, $items));
+        $currentUids = array_filter(array_map($getUid, $currentItems));
+        $missingUids = array_filter($uids, static fn(string $uid) => !$isHere($uid));
+
+        // The field here can already refer to the same missing things, which an import doesn't change.
+        if (!$missingUids || ($existing && array_values($uids) === array_values($currentUids))) {
+            return $value;
+        }
+
+        $missing += array_fill_keys($missingUids, true);
+
+        if (!$existing) {
+            return $value;
+        }
+
+        if (!is_array($value) || !is_array($current)) {
+            return $current;
+        }
+
+        $new = array_filter(
+            array_diff_key($items, $missingUids, array_intersect($uids, $currentUids)),
+            static fn(mixed $item) => !in_array($item, $current, true),
+        );
+
+        return [...array_values($current), ...array_values($new)];
+    }
+
+    /**
+     * Returns what to tell the person importing about the things this site doesn't have.
+     *
+     * @param string[] $missing Such as “2 entry types”.
+     */
+    protected function getMissingReferencesWarning(array $missing, ?FieldInterface $existing): string
+    {
+        $params = ['missing' => implode(', ', $missing)];
+
+        return $existing
+            ? Craft::t('field-manager', 'The file uses {missing} this site doesn’t have, so an update keeps what the field uses here.', $params)
+            : Craft::t('field-manager', 'The file uses {missing} this site doesn’t have. A new field needs others chosen in its settings.', $params);
     }
 
     /**

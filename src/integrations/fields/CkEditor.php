@@ -7,10 +7,13 @@ use verbb\fieldmanager\models\FieldContext;
 use Craft;
 use craft\base\FieldInterface;
 use craft\helpers\Component as ComponentHelper;
+use craft\helpers\StringHelper;
 
 use Throwable;
+use TypeError;
 
 use craft\ckeditor\CkeConfig;
+use craft\ckeditor\Field as CkEditorField;
 use craft\ckeditor\Plugin as CkEditorPlugin;
 
 class CkEditor extends FieldHandler
@@ -82,6 +85,71 @@ class CkEditor extends FieldHandler
         return $code;
     }
 
+    public function replaceMissingReferences(array $settings, ?FieldInterface $existing, array &$warnings = []): array
+    {
+        $current = $existing?->getSettings() ?? [];
+        $entryTypes = [];
+        $volumes = [];
+
+        if (is_array($settings['entryTypes'] ?? null)) {
+            // Before 4.6, CKEditor only takes their UIDs.
+            if (!self::_acceptsEntryTypeConfigs()) {
+                if (array_filter($settings['entryTypes'], static fn(mixed $entryType) => is_array($entryType) && array_intersect_key(array_filter($entryType), ['name' => true, 'handle' => true, 'description' => true]))) {
+                    $warnings[] = Craft::t('field-manager', 'This version of CKEditor can’t give entry types their own names in a field, so the ones in the file are left out.');
+                }
+
+                $settings['entryTypes'] = array_values(array_filter(array_map(static fn(mixed $entryType) => is_array($entryType) ? ($entryType['uid'] ?? null) : $entryType, $settings['entryTypes'])));
+            }
+
+            $settings['entryTypes'] = $this->resolveReferences(
+                $settings['entryTypes'],
+                $existing,
+                $current['entryTypes'] ?? null,
+                static fn(mixed $entryType) => is_array($entryType) ? ($entryType['uid'] ?? null) : (self::isUid($entryType) ? $entryType : null),
+                static fn(string $uid) => Craft::$app->getEntries()->getEntryTypeByUid($uid) !== null,
+                $entryTypes,
+            );
+        }
+
+        // Images can be kept in one of the entry types, which needs the others to match.
+        if ($existing && isset($entryTypes[$settings['imageEntryTypeUid'] ?? ''])) {
+            $settings = array_intersect_key($current, array_flip(['imageMode', 'imageEntryTypeUid', 'imageFieldUid'])) + $settings;
+        }
+
+        foreach (['availableVolumes' => [], 'defaultUploadLocationVolume' => ['defaultUploadLocationSubpath']] as $setting => $related) {
+            if (!array_key_exists($setting, $settings)) {
+                continue;
+            }
+
+            $missing = [];
+            $settings[$setting] = $this->resolveReferences(
+                $settings[$setting],
+                $existing,
+                $current[$setting] ?? null,
+                static fn(mixed $volume) => self::isUid($volume) ? $volume : null,
+                static fn(string $uid) => Craft::$app->getVolumes()->getVolumeByUid($uid) !== null,
+                $missing,
+            );
+
+            if ($existing && $missing) {
+                $settings = array_intersect_key($current, array_flip($related)) + $settings;
+            }
+
+            $volumes += $missing;
+        }
+
+        $labels = array_filter([
+            $entryTypes ? Craft::t('field-manager', '{count, plural, =1{# entry type} other{# entry types}}', ['count' => count($entryTypes)]) : null,
+            $volumes ? Craft::t('field-manager', '{count, plural, =1{# volume} other{# volumes}}', ['count' => count($volumes)]) : null,
+        ]);
+
+        if ($labels) {
+            $warnings[] = $this->getMissingReferencesWarning($labels, $existing);
+        }
+
+        return $settings;
+    }
+
     public function prepareImport(array $fieldInfo, array $settings, FieldContext $context): array
     {
         $ckeConfigData = $settings['ckeConfig'] ?? null;
@@ -150,5 +218,24 @@ class CkEditor extends FieldHandler
     public static function hasSharedConfigs(): bool
     {
         return class_exists(CkeConfig::class);
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Whether the installed CKEditor lets a field have settings for each entry type, not only their UIDs.
+     */
+    private static function _acceptsEntryTypeConfigs(): bool
+    {
+        try {
+            new CkEditorField(['entryTypes' => [['uid' => StringHelper::UUID()]]]);
+        } catch (TypeError) {
+            return false;
+        } catch (Throwable) {
+        }
+
+        return true;
     }
 }

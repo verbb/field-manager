@@ -133,9 +133,13 @@ export function mountFields(root: HTMLElement): void {
         return field ? [{ ...field, key: item.key, label: item.label, handle: item.handle, fill: item.fill, position: item.position, tab: item.tab }] : [];
     });
 
+    // The table searches and sorts by a column's value. A tab sorts before anything else in a name, so the tags
+    // after it are found by a search without changing the order.
+    const withTags = (name: string, row: DataTableRow) => `${name}\t${(row.tags as string[]).join(' ')}`;
+
     // The cells with the plugin's own styles are slotted in from the template.
     const fieldColumns: DataTableColumn[] = [
-        { id: 'name', label: t('Name'), type: 'custom', sortable: true, hideable: false, value: (row) => `${row.name} ${(row.tags as string[]).join(' ')}` },
+        { id: 'name', label: t('Name'), type: 'custom', sortable: true, hideable: false, value: (row) => withTags(String(row.name), row) },
         { id: 'handle', label: t('Handle'), type: 'handle', sortable: true },
         { id: 'type', label: t('Type'), type: 'custom', sortable: true, value: (row) => row.type },
         { id: 'used', label: t('Used In'), type: 'custom', sortable: true, value: (row) => (row.owners as string[]).join(', ') },
@@ -145,7 +149,7 @@ export function mountFields(root: HTMLElement): void {
 
     // Sorting by tab puts the rows back in layout order.
     const layoutColumns: DataTableColumn[] = [
-        { id: 'name', label: t('Name'), type: 'custom', sortable: true, hideable: false, value: (row) => `${row.label} ${row.name} ${(row.tags as string[]).join(' ')}` },
+        { id: 'name', label: t('Name'), type: 'custom', sortable: true, hideable: false, value: (row) => withTags(`${row.label}\t${row.name}`, row) },
         { id: 'handle', label: t('Handle'), type: 'handle', sortable: true },
         { id: 'type', label: t('Type'), type: 'custom', sortable: true, value: (row) => row.type },
         { id: 'tab', label: t('Tab'), type: 'custom', sortable: true, searchable: false, value: (row) => row.position, renderCell: ({ row }) => String(row.tab) },

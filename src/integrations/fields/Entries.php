@@ -1,13 +1,12 @@
 <?php
 namespace verbb\fieldmanager\integrations\fields;
 
-use verbb\fieldmanager\base\FieldHandler;
+use verbb\fieldmanager\base\RelationFieldHandler;
 
 use Craft;
-use craft\base\FieldInterface;
 use craft\fields\Entries as EntriesField;
 
-class Entries extends FieldHandler
+class Entries extends RelationFieldHandler
 {
     // Static Methods
     // =========================================================================
@@ -18,31 +17,21 @@ class Entries extends FieldHandler
     }
 
 
-    // Public Methods
+    // Protected Methods
     // =========================================================================
 
-    public function replaceMissingReferences(array $settings, ?FieldInterface $existing, array &$warnings = []): array
+    protected function getSourcePrefix(): string
     {
-        if (!array_key_exists('sources', $settings)) {
-            return $settings;
-        }
+        return 'section:';
+    }
 
-        $missing = [];
-        $settings['sources'] = $this->resolveReferences(
-            $settings['sources'],
-            $existing,
-            $existing?->getSettings()['sources'] ?? null,
-            static fn(mixed $source) => is_string($source) && preg_match('/^section:(.+)$/', $source, $matches) ? $matches[1] : null,
-            static fn(string $uid) => Craft::$app->getEntries()->getSectionByUid($uid) !== null,
-            $missing,
-        );
+    protected function hasSource(string $uid): bool
+    {
+        return Craft::$app->getEntries()->getSectionByUid($uid) !== null;
+    }
 
-        if ($missing) {
-            $warnings[] = $this->getMissingReferencesWarning([
-                Craft::t('field-manager', '{count, plural, =1{# section} other{# sections}}', ['count' => count($missing)]),
-            ], $existing);
-        }
-
-        return $settings;
+    protected function getSourceLabel(int $count): string
+    {
+        return Craft::t('field-manager', '{count, plural, =1{# section} other{# sections}}', ['count' => $count]);
     }
 }

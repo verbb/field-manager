@@ -21,6 +21,7 @@ final class Fixtures
 {
     private static ?array $baseline = null;
     private static array $sections = [];
+    private static array $groups = [];
 
     public static function snapshot(): void
     {
@@ -45,6 +46,16 @@ final class Fixtures
         }
 
         self::$sections = [];
+
+        foreach (self::$groups as $group) {
+            match ($group::class) {
+                \craft\models\CategoryGroup::class => Craft::$app->getCategories()->deleteGroupById($group->id),
+                \craft\models\TagGroup::class => Craft::$app->getTags()->deleteTagGroup($group),
+                \craft\models\UserGroup::class => Craft::$app->getUserGroups()->deleteGroup($group),
+            };
+        }
+
+        self::$groups = [];
 
         // Remove owning fields first so Matrix entry types are no longer referenced.
         foreach ($fields->getAllFields(false) as $field) {
@@ -215,8 +226,47 @@ final class Fixtures
         return $entry;
     }
 
+    /**
+     * Creates a category group. Removed by `cleanUp()`, as are the other groups.
+     */
+    public static function categoryGroup(string $name): \craft\models\CategoryGroup
+    {
+        $group = new \craft\models\CategoryGroup(['name' => $name, 'handle' => 'group' . self::suffix()]);
+        $group->setSiteSettings(array_map(static fn(int $siteId) => new \craft\models\CategoryGroup_SiteSettings([
+            'siteId' => $siteId,
+            'hasUrls' => false,
+        ]), array_combine(Craft::$app->getSites()->getAllSiteIds(), Craft::$app->getSites()->getAllSiteIds())));
+
+        return self::_group($group, Craft::$app->getCategories()->saveGroup($group));
+    }
+
+    public static function tagGroup(string $name): \craft\models\TagGroup
+    {
+        $group = new \craft\models\TagGroup(['name' => $name, 'handle' => 'group' . self::suffix()]);
+
+        return self::_group($group, Craft::$app->getTags()->saveTagGroup($group));
+    }
+
+    public static function userGroup(string $name): \craft\models\UserGroup
+    {
+        $group = new \craft\models\UserGroup(['name' => $name, 'handle' => 'group' . self::suffix()]);
+
+        return self::_group($group, Craft::$app->getUserGroups()->saveGroup($group));
+    }
+
     public static function suffix(): string
     {
         return substr(bin2hex(random_bytes(4)), 0, 6);
+    }
+
+    private static function _group(\craft\base\Model $group, bool $saved): \craft\base\Model
+    {
+        if (!$saved) {
+            throw new RuntimeException('Could not save fixture group: ' . json_encode($group->getErrors()));
+        }
+
+        self::$groups[] = $group;
+
+        return $group;
     }
 }

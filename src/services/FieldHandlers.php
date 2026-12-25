@@ -5,6 +5,7 @@ use verbb\fieldmanager\base\FieldHandler;
 use verbb\fieldmanager\base\FieldHandlerInterface;
 use verbb\fieldmanager\events\RegisterFieldHandlersEvent;
 use verbb\fieldmanager\integrations\fields\Assets;
+use verbb\fieldmanager\integrations\fields\Categories;
 use verbb\fieldmanager\integrations\fields\CkEditor;
 use verbb\fieldmanager\integrations\fields\ContentBlock;
 use verbb\fieldmanager\integrations\fields\Entries;
@@ -13,6 +14,8 @@ use verbb\fieldmanager\integrations\fields\Matrix;
 use verbb\fieldmanager\integrations\fields\Neo;
 use verbb\fieldmanager\integrations\fields\Position;
 use verbb\fieldmanager\integrations\fields\SuperTable;
+use verbb\fieldmanager\integrations\fields\Tags;
+use verbb\fieldmanager\integrations\fields\Users;
 
 use Craft;
 use craft\base\FieldInterface;
@@ -71,6 +74,9 @@ class FieldHandlers extends Component
                 Position::class,
                 Assets::class,
                 Entries::class,
+                Categories::class,
+                Tags::class,
+                Users::class,
                 ContentBlock::class,
                 Hyper::class,
             ],

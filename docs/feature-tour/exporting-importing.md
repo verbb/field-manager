@@ -35,7 +35,7 @@ On the Import page, choose an export file or paste its JSON, then choose **Revie
 
 Updating a field replaces its settings on this site and keeps its content. A Matrix field keeps using this site's entry types where their handles match, and entry types it doesn't have are created. An entry type's own fields and settings aren't changed by an update, because other fields can use it, so the review tells you when they differ. A Neo field also keeps any block types that aren't in the file, because deleting one deletes its blocks. Keeping a field imports nothing for it, but other fields in the file that use it, such as a Matrix field whose entry types contain it, point at the existing field.
 
-A CKEditor field's entry types, an Entries field's sections and an Assets field's volumes aren't part of the export. If the file uses any that this site doesn't have, the review says so. An update then keeps the ones the field uses here, and adds any others from the file that this site has. For a new field, choose them in its settings after importing.
+A CKEditor field's entry types, an Entries field's sections and an Assets field's volumes aren't part of the export. Neither are the groups that Categories, Tags and Users fields use. If the file uses any that this site doesn't have, the review says so. An update then keeps the ones the field uses here, and adds any others from the file that this site has. For a new field, choose them in its settings after importing.
 
 A Hyper field that uses one of Hyper's shared sets of link types works in the same way, except that a new field gets this site's default set. A Hyper field with its own link types brings them with it, but not the custom fields in their layouts, unless this site already has them.
 

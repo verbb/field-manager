@@ -326,8 +326,8 @@ abstract class FieldHandler extends Component implements FieldHandlerInterface
         $currentUids = array_filter(array_map($getUid, $currentItems));
         $missingUids = array_filter($uids, static fn(string $uid) => !$isHere($uid));
 
-        // The field here can already refer to the same missing things, which an import doesn't change.
-        if (!$missingUids || ($existing && array_values($uids) === array_values($currentUids))) {
+        // The field here can already refer to the same missing things, so there's nothing to keep instead.
+        if (!$missingUids || ($existing && !array_diff($missingUids, $currentUids))) {
             return $value;
         }
 

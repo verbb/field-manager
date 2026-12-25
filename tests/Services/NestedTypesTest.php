@@ -425,6 +425,65 @@ it('keeps an Entries field’s sections when the file’s aren’t here, and add
         ->and($result->warnings[0])->toContain('1 section ');
 });
 
+it('keeps the group a Categories, Tags or Users field uses when the file’s isn’t here', function(string $type, string $setting, string $prefix, string $label) {
+    $newGroup = static fn(string $name) => match ($type) {
+        \craft\fields\Categories::class => Fixtures::categoryGroup($name),
+        \craft\fields\Tags::class => Fixtures::tagGroup($name),
+        \craft\fields\Users::class => Fixtures::userGroup($name),
+    };
+    $isList = $setting === 'sources';
+    $source = static fn(string $uid) => $isList ? [$prefix . $uid] : $prefix . $uid;
+    $here = $source($newGroup('Topics')->uid);
+    $other = $source($newGroup('Regions')->uid);
+    $gone = $source(StringHelper::UUID());
+
+    $field = Fixtures::field($type, [$setting => $here]);
+    $export = exportOf($field);
+    $export[0]['settings'][$setting] = $gone;
+    $export[0]['settings']['selectionLabel'] = 'Choose';
+    $item = FieldManager::$plugin->getImport()->createPlan($export)->items[0];
+    $result = applyTo($export, ImportPlanItem::ACTION_UPDATE);
+    $updated = Craft::$app->getFields()->getFieldById($field->id);
+
+    // A new field has nothing to keep, so it only gets the warning.
+    $export[0]['handle'] .= 'New';
+    $created = applyTo($export, ImportPlanItem::ACTION_CREATE);
+
+    expect($item->changes)->toBe(['selectionLabel'])
+        ->and($item->warnings[0])->toContain("1 $label ")
+        ->and($updated->$setting)->toBe($here)
+        ->and($updated->selectionLabel)->toBe('Choose')
+        ->and($result->warnings[0])->toContain("1 $label ")
+        ->and($created->warnings[0])->toContain('A new field needs others')
+        ->and(Craft::$app->getFields()->getFieldByHandle($export[0]['handle'])->$setting)->toBe($gone);
+
+    // One that is here still replaces it.
+    $export = exportOf($updated);
+    $export[0]['settings'][$setting] = $other;
+
+    expect(applyTo($export, ImportPlanItem::ACTION_UPDATE)->warnings)->toBe([])
+        ->and(Craft::$app->getFields()->getFieldById($field->id)->$setting)->toBe($other);
+})->with([
+    'Categories' => [\craft\fields\Categories::class, 'source', 'group:', 'category group'],
+    'Tags' => [\craft\fields\Tags::class, 'source', 'taggroup:', 'tag group'],
+    'Users' => [\craft\fields\Users::class, 'sources', 'group:', 'user group'],
+]);
+
+it('uses the file’s sections as they are when the field here already has the missing one', function() {
+    $here = 'section:' . Fixtures::section(Fixtures::entryType('News'))->uid;
+    $also = 'section:' . Fixtures::section(Fixtures::entryType('Events'))->uid;
+    $missing = 'section:' . StringHelper::UUID();
+    $field = Fixtures::field(\craft\fields\Entries::class, ['sources' => [$missing, $here]]);
+    $export = exportOf($field);
+    $export[0]['settings']['sources'] = [$also, $missing];
+    $item = FieldManager::$plugin->getImport()->createPlan($export)->items[0];
+    $result = applyTo($export, ImportPlanItem::ACTION_UPDATE);
+
+    expect($item->changes)->toBe(['sources'])
+        ->and($result->warnings)->toBe([])
+        ->and(Craft::$app->getFields()->getFieldById($field->id)->sources)->toBe([$also, $missing]);
+});
+
 it('keeps an Assets field’s whole location when the file’s volume isn’t here', function() {
     $here = 'volume:' . StringHelper::UUID();
     $gone = 'volume:' . StringHelper::UUID();

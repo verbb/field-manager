@@ -41,6 +41,8 @@ A Hyper field that uses one of Hyper's shared sets of link types works in the sa
 
 Each Matrix and Neo field also lists the fields in its entry types or block types. A field that's neither on this site nor in the file is marked, because Craft leaves it out of the imported layout. If you create or update a field whose layouts use another field from the file that you're not importing, and this site doesn't have it, Field Manager warns you before you import. It also tells you which layouts were affected when the import finishes.
 
+The two sites don't have to be on the same Craft 5 release. If the file is from a later one, Field Manager leaves out settings this site's version doesn't have, and the review names any that were changed from their default.
+
 Some settings run as code on the site they're imported into: a CKEditor field's config JavaScript, CSS and config files, Twig in an entry type's title or label format or an Assets field's upload path, and Template elements in a layout. Field Manager shows that code under each field that has it. Read it, and only import code from a site or person you trust. Fields with code are only created or updated once you tick **I’ve checked the code in this import and trust where it came from**.
 
 Choose **Import** to apply your choices. Fields are imported in an order that puts the fields used by entry types and block types ahead of the Matrix and Neo fields that need them. If a field fails, the others are still imported, and the results page lists each field with what happened to it. If another admin changes the fields involved after you reviewed the import, Field Manager asks you to review it again rather than applying an out-of-date plan.

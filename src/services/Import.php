@@ -3,6 +3,7 @@ namespace verbb\fieldmanager\services;
 
 use verbb\fieldmanager\FieldManager;
 use verbb\fieldmanager\base\FieldHandler;
+use verbb\fieldmanager\base\FieldHandlerInterface;
 use verbb\fieldmanager\integrations\fields\ContentBlock;
 use verbb\fieldmanager\integrations\fields\CkEditor as CkEditorHandler;
 use verbb\fieldmanager\integrations\fields\Matrix as MatrixHandler;
@@ -14,18 +15,25 @@ use verbb\fieldmanager\models\ImportPlanItem;
 use verbb\fieldmanager\models\ImportResult;
 
 use Craft;
+use craft\base\Field;
 use craft\base\FieldInterface;
+use craft\base\FieldLayoutElement;
 use craft\ckeditor\Field as CkEditorField;
 use craft\fieldlayoutelements\CustomField;
+use craft\fields\BaseRelationField;
 use craft\fields\Color;
 use craft\fields\Matrix;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Component as ComponentHelper;
 use craft\helpers\Json;
 use craft\helpers\StringHelper;
+use craft\models\EntryType;
+use craft\models\FieldLayout;
+use craft\models\FieldLayoutTab;
 
 use yii\base\Component;
 use yii\base\InvalidArgumentException;
+use yii\base\UnknownPropertyException;
 
 use Throwable;
 
@@ -53,6 +61,38 @@ class Import extends Component
         'craft\fields\Icon' => ['includeProIcons' => true, 'fullGraphqlData' => false],
         'craft\fields\Link' => ['fullGraphqlData' => false],
     ];
+
+    // What settings added in later Craft 5 releases are for new fields and layouts. A file from a later release can have them,
+    // and leaving one out only needs mentioning when it was changed. An empty value doesn't either, unless it's listed here.
+    private const LATER_SETTING_DEFAULTS = [
+        'allowCustomAlpha' => false,
+        'allowCustomColors' => false,
+        'allowLineBreaksInTitles' => false,
+        'cardThumbAlignment' => 'end',
+        'customOptions' => false,
+        'defaultIndexViewMode' => 'cards',
+        'defaultPlacement' => 'end',
+        'enableVersioning' => false,
+        'fullGraphqlData' => true,
+        'headingLevels' => [1, 2, 3, 4, 5, 6],
+        'iconSets' => ['fontawesome'],
+        'imageMode' => 'img',
+        'includeProIcons' => false,
+        'parseEmbeds' => false,
+        'showLabelField' => false,
+        'showLabelsInCards' => false,
+        'showSearchInput' => true,
+        'showUnpermittedEntries' => false,
+        'showUnpermittedSections' => false,
+        'sourceEditingGroups' => ['__ADMINS__'],
+        'static' => false,
+        'templateMode' => 'site',
+        'toolbar' => ['heading', '|', 'bold', 'italic', 'link'],
+        'uiLabelFormat' => '{title}',
+    ];
+
+    // These only record something about the site they're from, or are changed into other settings by an import.
+    private const UNNAMED_SETTINGS = ['ckeConfig', 'dateAdded', 'oldFieldUid'];
 
     // How long an import waits on its Review step, in seconds.
     private const PENDING_IMPORT_DURATION = 86400;
@@ -233,8 +273,19 @@ class Import extends Component
             // The field here that an update would change. Settings are compared as they'd be saved to it.
             $matched = $byUid && $byUid::class === $type ? $byUid : ($byHandle && $byHandle::class === $type ? $byHandle : null);
             $newWarnings = [];
-            $this->_settingsForSite($type, $settings, null, $newWarnings);
-            $settings = $this->_settingsForSite($type, $settings, $matched, $item->warnings);
+            $this->_settingsForSite($fieldInfo, $settings, null, $newWarnings);
+            $removed = [];
+            $settings = $this->_settingsForSite($fieldInfo, $settings, $matched, $item->warnings, $removed);
+
+            if ($this->_getLaterCraftVersion($fieldInfo)) {
+                $unknown = [];
+                $settings = $this->_removeUnknownSettings($type, $settings, $unknown);
+
+                // Another plugin's handler can use settings the field type doesn't have, which only shows on import.
+                $removed += str_starts_with($handler::class, 'verbb\\fieldmanager\\') ? $unknown : [];
+            }
+
+            $item->warnings = [...$this->_getRemovedWarnings($removed), ...$item->warnings];
 
             if ($byUid && $byUid::class === $type) {
                 // The same field, exported from this install or a copy of it.
@@ -642,7 +693,15 @@ class Import extends Component
         $warnings = [];
 
         try {
-            $settings = $handler->prepareImport($fieldInfo, $this->_settingsForSite($type, $settings, $existing, $warnings), $context);
+            $removed = [];
+            $settings = $handler->prepareImport($fieldInfo, $this->_settingsForSite($fieldInfo, $settings, $existing, $warnings, $removed), $context);
+
+            // The handler can use settings the field type doesn't have, so this comes after it.
+            if ($this->_getLaterCraftVersion($fieldInfo)) {
+                $settings = $this->_removeUnknownSettings($type, $settings, $removed);
+                $warnings = [...$this->_getRemovedWarnings($removed), ...$warnings];
+            }
+
             $field = $fieldsService->createField($fieldConfig + ['settings' => $settings]);
 
             // Send off to Craft's native fieldSave service for heavy lifting.
@@ -660,6 +719,10 @@ class Import extends Component
             $errors = $this->_collectErrors($field) ?: ['type' => [Craft::t('field-manager', 'Couldn’t save the field.')]];
         } catch (Throwable $e) {
             $errors = ['type' => [$e->getMessage()]];
+
+            if ($version = $this->_getLaterCraftVersion($fieldInfo)) {
+                $errors['type'][] = Craft::t('field-manager', 'It was exported from Craft {version}, which is later than this site’s Craft {siteVersion}.', ['version' => $version, 'siteVersion' => Craft::$app->getVersion()]);
+            }
         } finally {
             $this->_context = null;
             $context->existingField = null;
@@ -676,14 +739,176 @@ class Import extends Component
      *
      * @param FieldInterface|null $existing The field being updated, or `null` for a new one.
      * @param string[] $warnings Filled with what to tell the person importing.
+     * @param array<string, bool> $removed Filled with the names of what this Craft version doesn't have, as keys.
      */
-    private function _settingsForSite(string $type, array $settings, ?FieldInterface $existing, array &$warnings): array
+    private function _settingsForSite(array $fieldInfo, array $settings, ?FieldInterface $existing, array &$warnings, array &$removed = []): array
     {
-        $settings = $this->_addMissingSettings($type, $settings, $existing);
+        $type = $fieldInfo['type'];
+
         $handler = FieldManager::$plugin->getFieldHandlers()->getHandler($type);
+
+        if ($this->_getLaterCraftVersion($fieldInfo)) {
+            $settings = $this->_removeLaterNestedSettings($type, $handler, $settings, $removed);
+        }
+
+        $settings = $this->_addMissingSettings($type, $settings, $existing);
+
+        // From 5.3, a relation field's translation method says this instead.
+        if (is_subclass_of($type, BaseRelationField::class) && !isset($settings['localizeRelations']) && isset($fieldInfo['translationMethod']) && in_array('localizeRelations', (new $type())->settingsAttributes(), true)) {
+            $settings['localizeRelations'] = $fieldInfo['translationMethod'] !== Field::TRANSLATION_METHOD_NONE;
+        }
 
         // Handlers only have to implement the interface, which doesn't include this.
         return $handler instanceof FieldHandler ? $handler->replaceMissingReferences($settings, $existing, $warnings) : $settings;
+    }
+
+    /**
+     * Returns the Craft version a field was exported from, if it's later than this site's.
+     */
+    private function _getLaterCraftVersion(array $fieldInfo): ?string
+    {
+        $version = $fieldInfo['_fieldManager']['craftVersion'] ?? null;
+
+        return is_string($version) && version_compare($version, Craft::$app->getVersion(), '>') ? $version : null;
+    }
+
+    /**
+     * Takes out what this Craft version doesn't have from the nested definitions in a field's settings, as it refuses a
+     * layout with anything it doesn't know.
+     *
+     * @param array<string, bool> $removed Filled with the names of what was left out, as keys. Settings at their default aren't named.
+     */
+    private function _removeLaterNestedSettings(string $type, FieldHandlerInterface $handler, array $settings, array &$removed): array
+    {
+        $layouts = array_filter(array_column($handler->getNestedLayouts($settings), 'fieldLayout'));
+
+        // Handlers keep layouts in different places, and some only pass them on to their plugin.
+        $visit = function(array $config) use (&$visit, &$removed, $layouts): array {
+            if (!in_array($config, $layouts, true) && !$this->_isLayoutConfig($config)) {
+                return array_map(static fn(mixed $value) => is_array($value) ? $visit($value) : $value, $config);
+            }
+
+            foreach ((is_array($config['tabs'] ?? null) ? $config['tabs'] : []) as $tabKey => $tab) {
+                if (!is_array($tab)) {
+                    continue;
+                }
+
+                foreach ((is_array($tab['elements'] ?? null) ? $tab['elements'] : []) as $elementKey => $element) {
+                    $type = is_array($element) && is_string($element['type'] ?? null) ? $element['type'] : '';
+
+                    if (is_subclass_of($type, FieldLayoutElement::class)) {
+                        $tab['elements'][$elementKey] = $this->_removeUnknownSettings($type, $element, $removed, ['type']);
+                    } elseif ($type !== '' && !class_exists($type)) {
+                        unset($tab['elements'][$elementKey]);
+                        $removed[StringHelper::afterLast($type, '\\')] = true;
+                    }
+                }
+
+                if (is_array($tab['elements'] ?? null)) {
+                    $tab['elements'] = array_values($tab['elements']);
+                }
+
+                $config['tabs'][$tabKey] = $this->_removeUnknownSettings(FieldLayoutTab::class, $tab, $removed, ['elements']);
+            }
+
+            return $this->_removeUnknownSettings(FieldLayout::class, $config, $removed, ['tabs']);
+        };
+
+        $settings = array_map(static fn(mixed $value) => is_array($value) ? $visit($value) : $value, $settings);
+
+        foreach ((is_a($type, Matrix::class, true) && is_array($settings['entryTypes'] ?? null) ? $settings['entryTypes'] : []) as $key => $entryType) {
+            if (!is_array($entryType)) {
+                continue;
+            }
+
+            if (is_array($entryType['settings'] ?? null)) {
+                $settings['entryTypes'][$key]['settings'] = $this->_removeUnknownSettings(EntryType::class, $entryType['settings'], $removed);
+            }
+
+            // Groups of entry types came in 5.8.
+            if (!empty($entryType['group']) && !property_exists(EntryType::class, 'group')) {
+                unset($settings['entryTypes'][$key]['group']);
+                $removed['group'] = true;
+            }
+        }
+
+        return $settings;
+    }
+
+    /**
+     * Whether a config is a field layout's, going by what its tabs have.
+     */
+    private function _isLayoutConfig(array $config): bool
+    {
+        foreach ((is_array($config['tabs'] ?? null) ? $config['tabs'] : []) as $tab) {
+            if (!is_array($tab) || !is_array($tab['elements'] ?? null)) {
+                continue;
+            }
+
+            if (FieldHandler::isUid($tab['uid'] ?? null)) {
+                return true;
+            }
+
+            foreach ($tab['elements'] as $element) {
+                if (is_array($element) && is_string($element['type'] ?? null) && is_subclass_of($element['type'], FieldLayoutElement::class)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, bool> $removed Filled with the names of settings that were changed from their default, as keys.
+     */
+    private function _removeUnknownSettings(string $class, array $settings, array &$removed, array $ignore = []): array
+    {
+        foreach ($settings as $setting => $value) {
+            if (!is_string($setting) || in_array($setting, $ignore, true) || $this->_hasSetting($class, $setting, $value)) {
+                continue;
+            }
+
+            unset($settings[$setting]);
+
+            $isDefault = array_key_exists($setting, self::LATER_SETTING_DEFAULTS)
+                ? $value === null || $value === self::LATER_SETTING_DEFAULTS[$setting]
+                : $value === null || $value === '' || $value === [];
+
+            if (!$isDefault && !in_array($setting, self::UNNAMED_SETTINGS, true)) {
+                $removed[$setting] = true;
+            }
+        }
+
+        return $settings;
+    }
+
+    private function _hasSetting(string $class, string $setting, mixed $value): bool
+    {
+        if (property_exists($class, $setting) || method_exists($class, 'set' . $setting)) {
+            return true;
+        }
+
+        // A class can also take a setting under another name, and change it as it's created.
+        try {
+            Craft::$container->get($class, [], [$setting => $value]);
+        } catch (UnknownPropertyException) {
+            return false;
+        } catch (Throwable) {
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<string, bool> $removed
+     * @return string[]
+     */
+    private function _getRemovedWarnings(array $removed): array
+    {
+        return $removed
+            ? [Craft::t('field-manager', 'This site’s Craft or plugin versions don’t have everything in the file, so these are left out: {settings}.', ['settings' => implode(', ', array_keys($removed))])]
+            : [];
     }
 
     /**
@@ -768,6 +993,13 @@ class Import extends Component
     private function _compareWithField(array $fieldInfo, array $settings, FieldInterface $field, array $fieldHandles): array
     {
         $changes = [];
+
+        // Craft gives a field a translation method it supports in place of one it doesn't.
+        $translationMethods = $field::supportedTranslationMethods() ?: [Field::TRANSLATION_METHOD_NONE];
+
+        if (array_key_exists('translationMethod', $fieldInfo) && !in_array($fieldInfo['translationMethod'], $translationMethods, true)) {
+            $fieldInfo['translationMethod'] = reset($translationMethods);
+        }
 
         foreach (['name', 'instructions', 'searchable', 'translationMethod', 'translationKeyFormat', ...Cloning::newerFieldAttributes()] as $attribute) {
             if (array_key_exists($attribute, $fieldInfo) && $this->_canonical($fieldInfo[$attribute]) !== $this->_canonical($field->$attribute)) {

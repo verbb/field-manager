@@ -28,6 +28,7 @@
 - Fixed changes to entry types and block types being ignored when cloning a field.
 - Fixed imports and clones losing a field’s tip and warning.
 - Fixed entry types shared by several Matrix fields being imported more than once.
+- Fixed fields exported from a later Craft 5 release not importing on an earlier one.
 - Fixed Color, Entries, Icon and Link fields exported from older Craft 5 releases importing with the wrong settings.
 - Fixed imported Hyper fields sharing their link type layouts with the original.
 - Fixed an error when importing a file that lists a Matrix or Neo field before the fields it uses.

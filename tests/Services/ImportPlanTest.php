@@ -234,3 +234,103 @@ it('lists nested layout fields that are in the same import as present', function
 
     expect(array_column($rows, 'missing'))->each->toBeFalse();
 });
+
+it('leaves out settings from a later Craft release, and names the ones that were changed', function() {
+    $matrix = Fixtures::matrix();
+    $export = json_decode(json_encode(FieldManager::$plugin->getExport()->export([$matrix->id])), true);
+    $export[0]['handle'] .= 'New';
+    $export[0]['uid'] = \craft\helpers\StringHelper::UUID();
+    $export[0]['_fieldManager']['craftVersion'] = '99.0.0';
+    $export[0]['settings'] += ['laterSetting' => 'changed', 'laterEmpty' => null];
+
+    foreach ($export[0]['settings']['entryTypes'] as $key => $entryType) {
+        $export[0]['settings']['entryTypes'][$key]['uid'] = \craft\helpers\StringHelper::UUID();
+        $export[0]['settings']['entryTypes'][$key]['handle'] .= 'New';
+        $export[0]['settings']['entryTypes'][$key]['fieldLayout']['laterLayout'] = [];
+        $export[0]['settings']['entryTypes'][$key]['fieldLayout']['tabs'][0]['laterTab'] = true;
+        $export[0]['settings']['entryTypes'][$key]['fieldLayout']['tabs'][0]['elements'][0]['laterElement'] = 'changed';
+    }
+
+    $import = FieldManager::$plugin->getImport();
+    $plan = $import->createPlan($export);
+    $result = $import->applyPlan($plan);
+    Craft::$app->getFields()->refreshFields();
+    $created = Craft::$app->getFields()->getFieldByHandle($export[0]['handle']);
+
+    expect($plan->items[0]->warnings)->toHaveCount(1)
+        ->and($plan->items[0]->warnings[0])->toEndWith(': laterElement, laterTab, laterSetting.')
+        ->and($result->failed)->toBe([])
+        ->and($result->warnings)->toHaveCount(1)
+        ->and($created->getEntryTypes())->toHaveCount(2)
+        ->and($created->getEntryTypes()[0]->getFieldLayout()->getCustomFields())->toHaveCount(2);
+});
+
+it('lets a field handler use settings from a later Craft release that the field type doesn’t have', function() {
+    $export = [[
+        'name' => 'Later handler',
+        'handle' => 'laterHandler' . Fixtures::suffix(),
+        'type' => \craft\ckeditor\Field::class,
+        'uid' => \craft\helpers\StringHelper::UUID(),
+        'settings' => ['ckeConfig' => ['uid' => \craft\helpers\StringHelper::UUID(), 'name' => 'Simple', 'toolbar' => ['bold'], 'headingLevels' => [2, 3]]],
+        '_fieldManager' => ['formatVersion' => 2, 'craftVersion' => '99.0.0'],
+    ]];
+
+    $import = FieldManager::$plugin->getImport();
+    $plan = $import->createPlan($export);
+    $result = $import->applyPlan($plan);
+    Craft::$app->getFields()->refreshFields();
+    $created = Craft::$app->getFields()->getFieldByHandle($export[0]['handle']);
+
+    expect($result->failed)->toBe([])
+        ->and($plan->items[0]->warnings)->toBe([])
+        ->and($created->toolbar)->toBe(['bold'])
+        ->and($created->headingLevels)->toBe([2, 3]);
+});
+
+it('only leaves settings out of what’s a layout, and names layout elements this Craft doesn’t have', function() {
+    $settings = [
+        'panels' => [['name' => 'One', 'tabs' => []], ['name' => 'Two', 'colour' => 'red', 'tabs' => [['label' => 'Tab', 'elements' => []]]]],
+        'layout' => ['laterLayout' => 'changed', 'tabs' => [['name' => 'Content', 'elements' => [
+            ['type' => \craft\fieldlayoutelements\Tip::class, 'tip' => 'Hi'],
+            ['type' => 'craft\fieldlayoutelements\LaterElement'],
+        ]]]],
+        'emptyLayout' => ['laterLayout' => 'changed', 'tabs' => [['name' => 'Content', 'uid' => \craft\helpers\StringHelper::UUID(), 'elements' => []]]],
+        'entryTypes' => [['name' => 'Another plugin’s', 'settings' => ['laterSetting' => 'changed']]],
+    ];
+    $expected = $settings;
+    unset($expected['layout']['laterLayout'], $expected['layout']['tabs'][0]['elements'][1], $expected['emptyLayout']['laterLayout']);
+    $removed = [];
+    $import = FieldManager::$plugin->getImport();
+    $handler = FieldManager::$plugin->getFieldHandlers()->getHandler(\craft\fields\PlainText::class);
+    $result = (new ReflectionMethod($import, '_removeLaterNestedSettings'))->invokeArgs($import, [\craft\fields\PlainText::class, $handler, $settings, &$removed]);
+
+    expect($result)->toBe($expected)
+        ->and(array_keys($removed))->toBe(['LaterElement', 'laterLayout']);
+});
+
+it('still refuses unknown settings in a file from this Craft release or an earlier one', function() {
+    $export = json_decode(json_encode(FieldManager::$plugin->getExport()->export([Fixtures::plainText()->id])), true);
+    $export[0]['handle'] .= 'New';
+    $export[0]['uid'] = \craft\helpers\StringHelper::UUID();
+    $export[0]['settings']['laterSetting'] = null;
+
+    $import = FieldManager::$plugin->getImport();
+    $result = $import->applyPlan($import->createPlan($export));
+
+    expect($result->failed)->toHaveCount(1)
+        ->and($result->failed[0])->toHaveCount(1);
+});
+
+it('says when a field that can’t be imported is from a later Craft release', function() {
+    $export = json_decode(json_encode(FieldManager::$plugin->getExport()->export([Fixtures::plainText()->id])), true);
+    $export[0]['handle'] .= 'New';
+    $export[0]['uid'] = \craft\helpers\StringHelper::UUID();
+    $export[0]['_fieldManager']['craftVersion'] = '99.0.0';
+    $export[0]['settings']['initialRows'] = ['later' => 'format'];
+
+    $import = FieldManager::$plugin->getImport();
+    $result = $import->applyPlan($import->createPlan($export));
+
+    expect($result->failed[0])->toHaveCount(2)
+        ->and($result->failed[0][1])->toContain('99.0.0')->toContain(Craft::$app->getVersion());
+});

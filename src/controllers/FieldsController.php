@@ -17,6 +17,8 @@ use craft\web\View;
 use yii\web\BadRequestHttpException;
 use yii\web\Response;
 
+use benf\neo\Field as NeoField;
+
 /**
  * Cloning a field in Craft's own field editor.
  */
@@ -53,6 +55,12 @@ class FieldsController extends BaseCpController
             'translationKeyFormat' => $origin->translationKeyFormat,
             'settings' => $origin->getSettings(),
         ]);
+
+        // Neo's block types aren't in its settings, and its editor needs them to work.
+        if ($clone instanceof NeoField) {
+            $clone->setGroups($origin->getGroups());
+            $clone->setBlockTypes($origin->getBlockTypes());
+        }
 
         foreach (Cloning::newerFieldAttributes() as $attribute) {
             $clone->$attribute = $origin->$attribute;
@@ -114,7 +122,7 @@ class FieldsController extends BaseCpController
         $field = Craft::$app->getFields()->createField($config);
         $shareEntryTypes = $this->request->getBodyParam('entryTypes') === 'share';
 
-        if (!FieldManager::$plugin->getCloning()->cloneField($field, $origin, $shareEntryTypes)) {
+        if (!FieldManager::$plugin->getCloning()->cloneField($field, $origin, $shareEntryTypes, true)) {
             return $this->asModelFailure($field, Craft::t('field-manager', 'Couldn’t clone the field.'), 'field');
         }
 

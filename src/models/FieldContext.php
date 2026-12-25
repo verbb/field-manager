@@ -1,6 +1,7 @@
 <?php
 namespace verbb\fieldmanager\models;
 
+use craft\base\FieldInterface;
 use craft\base\Model;
 use craft\models\EntryType;
 
@@ -16,6 +17,22 @@ class FieldContext extends Model
      * Exported field UID => UID of the field it was imported as (or mapped to) on this install.
      */
     public array $uidMap = [];
+
+    /**
+     * Exported entry type UID => UID of the entry type used for it on this install.
+     */
+    public array $entryTypeMap = [];
+
+    /**
+     * The field an import is updating, so its own entry types and block types can be matched.
+     */
+    public ?FieldInterface $existingField = null;
+
+    /**
+     * Whether a clone already has the entry types or block types chosen for it, as after Craft's field editor.
+     * If not, it gets the original's.
+     */
+    public bool $nestedTypesChosen = false;
 
     /**
      * @var EntryType[]

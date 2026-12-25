@@ -33,7 +33,7 @@ On the Import page, choose an export file or paste its JSON, then choose **Revie
 
 ![A field that's different here expanded in the import review, comparing each changed setting's value on this site and in the file](../../screenshots/import-diff.png)
 
-Updating a field replaces its settings on this site and keeps its content. Keeping a field imports nothing for it, but other fields in the file that use it, such as a Matrix field whose entry types contain it, point at the existing field.
+Updating a field replaces its settings on this site and keeps its content. A Matrix field keeps using this site's entry types where their handles match, and entry types it doesn't have are created. An entry type's own fields and settings aren't changed by an update, because other fields can use it, so the review tells you when they differ. A Neo field also keeps any block types that aren't in the file, because deleting one deletes its blocks. Keeping a field imports nothing for it, but other fields in the file that use it, such as a Matrix field whose entry types contain it, point at the existing field.
 
 Each Matrix and Neo field also lists the fields in its entry types or block types. A field that's neither on this site nor in the file is marked, because Craft leaves it out of the imported layout. If you create or update a field whose layouts use another field from the file that you're not importing, and this site doesn't have it, Field Manager warns you before you import. It also tells you which layouts were affected when the import finishes.
 

@@ -2,7 +2,10 @@
 namespace verbb\fieldmanager\services;
 
 use verbb\fieldmanager\FieldManager;
+use verbb\fieldmanager\base\FieldHandler;
+use verbb\fieldmanager\integrations\fields\ContentBlock;
 use verbb\fieldmanager\integrations\fields\CkEditor as CkEditorHandler;
+use verbb\fieldmanager\integrations\fields\Matrix as MatrixHandler;
 use verbb\fieldmanager\integrations\fields\Neo as NeoHandler;
 use verbb\fieldmanager\integrations\fields\Position as PositionHandler;
 use verbb\fieldmanager\models\FieldContext;
@@ -24,6 +27,8 @@ use yii\base\InvalidArgumentException;
 
 use Throwable;
 
+use benf\neo\Field as NeoField;
+
 class Import extends Component
 {
     // Constants
@@ -36,7 +41,7 @@ class Import extends Component
     public const TYPE_POSITION = 'rias\positionfieldtype\fields\Position';
 
     // Settings holding nested definitions, which a settings comparison describes separately.
-    private const NESTED_SETTINGS = ['entryTypes', 'blockTypes', 'groups', 'ckeConfig'];
+    private const NESTED_SETTINGS = ['entryTypes', 'blockTypes', 'groups', 'fieldLayouts', 'ckeConfig'];
 
     // How long an import waits on its Review step, in seconds.
     private const PENDING_IMPORT_DURATION = 86400;
@@ -168,6 +173,7 @@ class Import extends Component
         }
 
         $items = [];
+        $fieldHandles = $this->_fieldHandles($data);
 
         foreach ($data as $key => $fieldInfo) {
             if (!is_array($fieldInfo)) {
@@ -218,7 +224,9 @@ class Import extends Component
                 $item->existingFieldId = $byUid->id;
                 $item->existingFieldName = $byUid->name;
                 $item->matchedBy = $byCreated ? 'created' : 'uid';
-                $item->diff = $this->_compareWithField($fieldInfo, $settings, $byUid);
+                $item->diff = $this->_compareWithField($fieldInfo, $settings, $byUid, $fieldHandles);
+                $item->keptEntryTypes = $this->_keptEntryTypes($settings, $byUid, $fieldHandles);
+                $item->keptBlockTypes = $this->_keptBlockTypes($settings, $byUid);
                 $item->changes = array_column($item->diff, 'setting');
                 $item->status = $item->changes ? ImportPlanItem::STATUS_CHANGED : ImportPlanItem::STATUS_UNCHANGED;
                 // It can also come in as a copy beside the field here, under a free handle.
@@ -240,7 +248,9 @@ class Import extends Component
                 $item->suggestedHandle = $this->_availableFieldHandle($item->handle, $handlesInFile);
 
                 if ($byHandle::class === $type) {
-                    $item->diff = $this->_compareWithField($fieldInfo, $settings, $byHandle);
+                    $item->diff = $this->_compareWithField($fieldInfo, $settings, $byHandle, $fieldHandles);
+                    $item->keptEntryTypes = $this->_keptEntryTypes($settings, $byHandle, $fieldHandles);
+                    $item->keptBlockTypes = $this->_keptBlockTypes($settings, $byHandle);
                     $item->changes = array_column($item->diff, 'setting');
                     $item->actions = [ImportPlanItem::ACTION_CREATE, ImportPlanItem::ACTION_MAP, ImportPlanItem::ACTION_UPDATE, ImportPlanItem::ACTION_SKIP];
                 } else {
@@ -606,6 +616,7 @@ class Import extends Component
         }
 
         $this->_context = $context;
+        $context->existingField = $existing;
 
         try {
             $settings = $handler->prepareImport($fieldInfo, $settings, $context);
@@ -618,11 +629,13 @@ class Import extends Component
                 return [[], $field];
             }
 
-            $errors = $this->_collectErrors($field);
+            // A field type can refuse to save without saying why.
+            $errors = $this->_collectErrors($field) ?: ['type' => [Craft::t('field-manager', 'Couldn’t save the field.')]];
         } catch (Throwable $e) {
             $errors = ['type' => [$e->getMessage()]];
         } finally {
             $this->_context = null;
+            $context->existingField = null;
         }
 
         $cloning->rollBack($context);
@@ -687,10 +700,9 @@ class Import extends Component
     }
 
     /**
-     * Lists the settings an imported field would change on an existing one, with both values. Nested definitions
-     * (entry types, block types) aren't compared here; their layouts are listed in the plan instead.
+     * Lists the settings an imported field would change on an existing one, with both values.
      */
-    private function _compareWithField(array $fieldInfo, array $settings, FieldInterface $field): array
+    private function _compareWithField(array $fieldInfo, array $settings, FieldInterface $field, array $fieldHandles): array
     {
         $changes = [];
 
@@ -712,7 +724,272 @@ class Import extends Component
             }
         }
 
+        return [...$changes, ...$this->_compareNested($settings, $field, $fieldHandles)];
+    }
+
+    /**
+     * Lists the nested definitions (entry types, block types, groups, layouts) an update would change. They're listed
+     * by name, and any that's here with something different is marked in the file's list.
+     */
+    private function _compareNested(array $settings, FieldInterface $field, array $fieldHandles): array
+    {
+        $changes = [];
+        $current = $this->_exportedSettings($field);
+
+        // A Neo field without groups leaves them out of its export.
+        if (is_array($settings['blockTypes'] ?? null)) {
+            $settings['groups'] ??= [];
+            $current['groups'] ??= [];
+        }
+
+        // Compare with what an update would leave the field with, so a difference it can't change isn't listed.
+        if ($field instanceof Matrix && is_array($settings['entryTypes'] ?? null)) {
+            foreach ((new MatrixHandler())->matchEntryTypes($settings['entryTypes'], $field) as $key => ['entryType' => $entryType, 'overrides' => $overrides]) {
+                $settings['entryTypes'][$key] = [
+                    'name' => $overrides['name'] ?? $entryType->name,
+                    'handle' => $overrides['handle'] ?? $entryType->handle,
+                    'overrides' => $overrides,
+                ] + $settings['entryTypes'][$key];
+            }
+        }
+
+        // An entry type gives its Neo block type a name, colour and layout, which an update leaves alone.
+        if ($field instanceof NeoField && is_array($settings['blockTypes'] ?? null)) {
+            $shared = array_column(array_filter($field->getBlockTypes(), static fn($blockType) => !empty($blockType->entryTypeId)), 'handle', 'handle');
+            $currentBlockTypes = array_intersect_key(array_column($current['blockTypes'], null, 'handle'), $shared);
+
+            foreach ($settings['blockTypes'] as $key => $blockType) {
+                if (is_array($blockType) && is_string($blockType['handle'] ?? null) && ($currentBlockType = $currentBlockTypes[$blockType['handle']] ?? null)) {
+                    $settings['blockTypes'][$key] = array_intersect_key($currentBlockType, array_flip(['name', 'color', 'fieldLayout'])) + $blockType;
+                }
+            }
+        }
+
+        // An update keeps a Neo field's other block types, so leave those out of the comparison and the order.
+        if ($field instanceof NeoField && is_array($settings['blockTypes'] ?? null) && is_array($current['blockTypes'] ?? null)) {
+            $fileHandles = array_column(array_filter($settings['blockTypes'], 'is_array'), 'handle');
+            $current['blockTypes'] = array_filter($current['blockTypes'], static fn(array $blockType) => in_array($blockType['handle'], $fileHandles, true));
+            $current = $this->_renumberNeoItems($current);
+            $settings = $this->_renumberNeoItems($settings);
+        }
+
+        foreach (['entryTypes', 'blockTypes', 'groups', 'fieldLayouts'] as $key) {
+            if (!is_array($settings[$key] ?? null) || !is_array($current[$key] ?? null)) {
+                continue;
+            }
+
+            $here = $this->_nestedDefinitions($key, $current[$key], $fieldHandles);
+            $file = $this->_nestedDefinitions($key, $settings[$key], $fieldHandles);
+            $labels = [];
+
+            foreach ($file as $id => $definition) {
+                $isChanged = isset($here[$id]) && !$this->_isSameDefinition($here[$id]['data'], $definition['data']);
+                $labels[] = $isChanged ? Craft::t('field-manager', '{name} (changed)', ['name' => $definition['label']]) : $definition['label'];
+            }
+
+            $hereLabels = array_column($here, 'label');
+
+            if (array_keys($here) !== array_keys($file) || $hereLabels !== $labels) {
+                $changes[] = ['setting' => $key, 'here' => $this->_displayValue(implode(', ', $hereLabels)), 'file' => $this->_displayValue(implode(', ', $labels))];
+            }
+        }
+
         return $changes;
+    }
+
+    /**
+     * Names the entry types that differ here in a way an update leaves alone, as other fields can use them too.
+     *
+     * @return string[]
+     */
+    private function _keptEntryTypes(array $settings, FieldInterface $field, array $fieldHandles): array
+    {
+        if (!$field instanceof Matrix || !is_array($settings['entryTypes'] ?? null)) {
+            return [];
+        }
+
+        $names = [];
+        $here = array_column($this->_exportedSettings($field)['entryTypes'] ?? [], null, 'uid');
+
+        foreach ((new MatrixHandler())->matchEntryTypes($settings['entryTypes'], $field) as $key => ['entryType' => $entryType, 'overrides' => $overrides]) {
+            $exported = $settings['entryTypes'][$key];
+            $current = $here[$entryType->uid] ?? null;
+
+            if (!$current) {
+                continue;
+            }
+
+            // The same entry type, renamed here or there since the export. Older files only have the names that the field shows.
+            $original = is_array($exported['original'] ?? null) ? $exported['original'] : $exported;
+            $own = is_array($exported['overrides'] ?? null) ? [$entryType->name, $entryType->handle] : [$current['name'], $current['handle']];
+            $isDifferent = ($exported['uid'] ?? null) === $entryType->uid && [$original['name'] ?? null, $original['handle'] ?? null] !== $own;
+
+            foreach (['fieldLayout', 'settings'] as $setting) {
+                $isDifferent = $isDifferent || (is_array($exported[$setting] ?? null) && !$this->_isSameDefinition($this->_comparableLayout($current[$setting], $fieldHandles), $this->_comparableLayout($exported[$setting], $fieldHandles)));
+            }
+
+            if ($isDifferent) {
+                $names[] = $overrides['name'] ?? $entryType->name;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Numbers a Neo field's block types and groups from 1 in the order they're in.
+     */
+    private function _renumberNeoItems(array $settings): array
+    {
+        $items = [];
+
+        foreach (['blockTypes', 'groups'] as $type) {
+            foreach ((is_array($settings[$type] ?? null) ? $settings[$type] : []) as $key => $item) {
+                if (is_array($item)) {
+                    $items[] = [$type, $key, (int)($item['sortOrder'] ?? 0)];
+                }
+            }
+        }
+
+        usort($items, static fn(array $a, array $b) => $a[2] <=> $b[2]);
+
+        foreach ($items as $i => [$type, $key]) {
+            $settings[$type][$key]['sortOrder'] = $i + 1;
+        }
+
+        return $settings;
+    }
+
+    /**
+     * Names the Neo block types that aren't in the file, which an update keeps because they can have content.
+     */
+    private function _keptBlockTypes(array $settings, FieldInterface $field): array
+    {
+        if (!is_array($settings['blockTypes'] ?? null)) {
+            return [];
+        }
+
+        $here = array_column($this->_exportedSettings($field)['blockTypes'] ?? [], 'name', 'handle');
+        $file = array_column(array_filter($settings['blockTypes'], 'is_array'), 'handle', 'handle');
+
+        return array_values(array_diff_key($here, $file));
+    }
+
+    /**
+     * Returns a field's settings as they'd be read back from an export of it.
+     */
+    private function _exportedSettings(FieldInterface $field): array
+    {
+        $handler = FieldManager::$plugin->getFieldHandlers()->getHandler($field);
+
+        return Json::decode(Json::encode($handler->exportSettings($field, $field->getSettings()))) ?: [];
+    }
+
+    /**
+     * Returns nested definitions in order, each with a label and what an update would apply.
+     *
+     * @return array<string, array{label: string, data: array}>
+     */
+    private function _nestedDefinitions(string $key, array $definitions, array $fieldHandles): array
+    {
+        if ($key === 'fieldLayouts') {
+            $layoutConfig = reset($definitions);
+            $layoutConfig = is_array($layoutConfig) ? $layoutConfig : [];
+            $handles = array_map(static fn(string $uid) => $fieldHandles[$uid] ?? $uid, (new ContentBlock())->getLayoutFieldUids($layoutConfig));
+
+            return ['layout' => ['label' => implode(', ', $handles), 'data' => $this->_comparableLayout($layoutConfig, $fieldHandles)]];
+        }
+
+        $items = [];
+
+        foreach (array_filter($definitions, 'is_array') as $definition) {
+            $name = (string)($definition['name'] ?? '');
+            $handle = (string)($definition['handle'] ?? '');
+
+            $items[$handle !== '' ? $handle : $name] = [
+                'label' => $handle !== '' ? "$name ($handle)" : $name,
+                'data' => match ($key) {
+                    'entryTypes' => ['group' => $definition['group'] ?? null, 'description' => $definition['overrides']['description'] ?? null],
+                    'blockTypes' => ['fieldLayout' => $this->_comparableLayout($definition['fieldLayout'] ?? [], $fieldHandles)] + $definition,
+                    default => $definition,
+                },
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Makes a layout config comparable with one from another site: fields go by handle, and UIDs and dates are left out.
+     */
+    private function _comparableLayout(mixed $layoutConfig, array $fieldHandles): array
+    {
+        if (!is_array($layoutConfig)) {
+            return [];
+        }
+
+        // Conditions and card settings refer to elements by UID, so those become the element's position.
+        $names = array_map(static fn(string $handle) => "field:$handle", $fieldHandles);
+        $position = 0;
+
+        array_walk_recursive($layoutConfig, static function($value, $key) use (&$names, &$position): void {
+            if ($key === 'uid' && is_string($value)) {
+                $names[$value] ??= 'element:' . $position++;
+            }
+        });
+
+        $removeIds = static function(array $config) use (&$removeIds): array {
+            unset($config['id'], $config['uid'], $config['dateAdded']);
+
+            return array_map(static fn($value) => is_array($value) ? $removeIds($value) : $value, $config);
+        };
+
+        return $removeIds(FieldHandler::replaceUids($layoutConfig, $names));
+    }
+
+    /**
+     * Whether two nested definitions match. Something only one of them has is ignored, as Craft and the plugins
+     * that add field types gain settings over time.
+     */
+    private function _isSameDefinition(mixed $a, mixed $b): bool
+    {
+        if (!is_array($a) || !is_array($b)) {
+            return $this->_canonical($a === [] ? null : $a) === $this->_canonical($b === [] ? null : $b);
+        }
+
+        if (array_is_list($a) && array_is_list($b) && count($a) !== count($b)) {
+            return false;
+        }
+
+        foreach (array_intersect_key($a, $b) as $key => $value) {
+            if (!$this->_isSameDefinition($value, $b[$key])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Returns the handles of the fields in the file and on this site, keyed by UID.
+     *
+     * @return array<string, string>
+     */
+    private function _fieldHandles(array $data): array
+    {
+        $handles = [];
+
+        foreach ($data as $fieldInfo) {
+            if (is_array($fieldInfo) && is_string($fieldInfo['uid'] ?? null) && is_string($fieldInfo['handle'] ?? null)) {
+                $handles[$fieldInfo['uid']] = $fieldInfo['handle'];
+            }
+        }
+
+        foreach (Craft::$app->getFields()->getAllFields(false) as $field) {
+            $handles[$field->uid] = $field->handle;
+        }
+
+        return $handles;
     }
 
     /**

@@ -71,7 +71,7 @@ it('exports Matrix entry types with their layout, and nested fields only when as
     }
 
     expect($entryTypes)->toHaveCount(2)
-        ->and(array_keys($entryTypes[0]))->toBe(['name', 'handle', 'fieldLayout', 'uid', 'settings'])
+        ->and(array_keys($entryTypes[0]))->toBe(['name', 'handle', 'fieldLayout', 'uid', 'settings', 'overrides'])
         ->and($exportedUids)->toBe($nestedUids)
         // Without `$includeNestedFields`, nested fields are referenced by UID only.
         ->and(json_encode($export))->not->toContain('"Caption"')

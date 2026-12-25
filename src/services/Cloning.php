@@ -40,8 +40,10 @@ class Cloning extends Component
      * Saves `$field` as a clone of `$originField`, creating copies of whatever the original depends on.
      *
      * @param bool $reuseEntryTypes Whether a Matrix clone shares the original's entry types instead of copying them.
+     * @param bool $nestedTypesChosen Whether `$field` already has the entry types, block types or layout chosen for
+     * the clone, as after Craft's field editor. Without it, the clone gets the original's.
      */
-    public function cloneField(FieldInterface $field, FieldInterface $originField, bool $reuseEntryTypes = false): bool
+    public function cloneField(FieldInterface $field, FieldInterface $originField, bool $reuseEntryTypes = false, bool $nestedTypesChosen = false): bool
     {
         // Check the clone's own name and handle before creating anything it depends on, so a clash
         // (the clone form starts with the original's handle) never leaves orphaned entry types behind.
@@ -51,7 +53,7 @@ class Cloning extends Component
             return false;
         }
 
-        $context = new FieldContext(['reuseExistingEntryTypes' => $reuseEntryTypes]);
+        $context = new FieldContext(['reuseExistingEntryTypes' => $reuseEntryTypes, 'nestedTypesChosen' => $nestedTypesChosen]);
 
         try {
             FieldManager::$plugin->getFieldHandlers()->getHandler($field)->prepareClone($field, $originField, $context);
@@ -222,6 +224,7 @@ class Cloning extends Component
     public function rollBack(FieldContext $context): void
     {
         $this->deleteEntryTypes($context->createdEntryTypes);
+        $context->entryTypeMap = array_diff($context->entryTypeMap, array_column($context->createdEntryTypes, 'uid'));
 
         foreach ($context->createdLayoutIds as $layoutId) {
             try {

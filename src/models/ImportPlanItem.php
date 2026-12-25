@@ -66,6 +66,16 @@ class ImportPlanItem extends Model
     public array $diff = [];
 
     /**
+     * Names of the entry types that are different in the file, but that an update leaves as they are here.
+     */
+    public array $keptEntryTypes = [];
+
+    /**
+     * Names of the Neo block types that aren't in the file, which an update keeps along with their content.
+     */
+    public array $keptBlockTypes = [];
+
+    /**
      * Settings that would run as code on this site, such as JavaScript, CSS, Twig or a template path, each as
      * `['label' => string, 'code' => string]`. Creating or updating the field needs `$allowCode` in `applyPlan()`.
      */

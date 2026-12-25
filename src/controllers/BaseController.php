@@ -279,7 +279,7 @@ class BaseController extends BaseCpController
             'settings' => $this->_getFieldSettings($type),
         ] + $this->_newerFieldAttributes($originField));
 
-        if (!FieldManager::$plugin->getCloning()->cloneField($field, $originField)) {
+        if (!FieldManager::$plugin->getCloning()->cloneField($field, $originField, false, true)) {
             return $this->asModelFailure($field, Craft::t('field-manager', 'Couldn’t save the field.'), 'field');
         }
 

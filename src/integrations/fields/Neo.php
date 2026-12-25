@@ -13,6 +13,7 @@ use craft\models\FieldLayout;
 use benf\neo\Field as NeoField;
 use benf\neo\Plugin as NeoPlugin;
 use benf\neo\elements\Block;
+use benf\neo\models\BlockType;
 
 class Neo extends FieldHandler
 {
@@ -88,6 +89,20 @@ class Neo extends FieldHandler
     public function prepareImport(array $fieldInfo, array $settings, FieldContext $context): array
     {
         $fieldName = (string)($fieldInfo['name'] ?? ($fieldInfo['handle'] ?? ''));
+        $currentField = $context->existingField instanceof NeoField ? $context->existingField : null;
+        $currentBlockTypes = [];
+
+        // Block types belong to the field, so an update has to keep the ones it has, or their blocks are deleted.
+        foreach (($currentField?->getBlockTypes() ?? []) as $currentBlockType) {
+            $currentBlockTypes[$currentBlockType->handle] = $currentBlockType;
+        }
+
+        if (is_array($settings['blockTypes'] ?? null)) {
+            $settings['groups'] = $this->_importedGroups($settings['groups'] ?? null, $currentField);
+        } else {
+            // Groups only make sense with the block types in them, and Neo would read their keys as IDs.
+            unset($settings['blockTypes'], $settings['groups']);
+        }
 
         foreach ((is_array($settings['blockTypes'] ?? null) ? $settings['blockTypes'] : []) as $i => $blockType) {
             if (!is_array($blockType)) {
@@ -97,6 +112,14 @@ class Neo extends FieldHandler
             }
 
             $settings['blockTypes'][$i]['sortOrder'] ??= 0;
+            $current = is_string($blockType['handle'] ?? null) ? ($currentBlockTypes[$blockType['handle']] ?? null) : null;
+
+            if ($current) {
+                unset($currentBlockTypes[$blockType['handle']]);
+                $settings['blockTypes'][$i] = $this->_updatedBlockType($currentField, $current, $settings['blockTypes'][$i], $context, $fieldName);
+
+                continue;
+            }
 
             if (!is_array($blockType['fieldLayout'] ?? null)) {
                 unset($settings['blockTypes'][$i]['fieldLayout']);
@@ -120,6 +143,11 @@ class Neo extends FieldHandler
             $settings['blockTypes'][$i]['fieldLayoutId'] = $fieldLayout->id;
         }
 
+        // Neo deletes a block type that's left out, along with its blocks, so keep the ones that aren't in the file.
+        if ($currentBlockTypes && is_array($settings['blockTypes'] ?? null)) {
+            $settings = $this->_addKeptBlockTypes($settings, $currentBlockTypes, $currentField);
+        }
+
         return $settings;
     }
 
@@ -129,7 +157,9 @@ class Neo extends FieldHandler
             return;
         }
 
-        $blockTypes = $this->cloneBlockTypeConfigs($origin);
+        $source = $context->nestedTypesChosen ? $field : $origin;
+        $blockTypes = $this->cloneBlockTypeConfigs($source);
+        $groups = $this->cloneGroupConfigs($source);
 
         // Save each copied layout first and pass its ID: without one, Neo looks for the layout in POST data.
         foreach ($blockTypes as $key => $config) {
@@ -143,7 +173,7 @@ class Neo extends FieldHandler
             }
         }
 
-        $field->setGroups($this->cloneGroupConfigs($origin));
+        $field->setGroups($groups);
         $field->setBlockTypes($blockTypes);
     }
 
@@ -203,5 +233,131 @@ class Neo extends FieldHandler
         }
 
         return $groups;
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Keys exported groups so Neo creates them, or updates the field's own group of the same name. Neo reads a
+     * number as the ID of an existing group, whichever field that belongs to.
+     */
+    private function _importedGroups(mixed $groups, ?NeoField $currentField): array
+    {
+        $currentIds = [];
+        $imported = [];
+
+        foreach (($currentField?->getGroups() ?? []) as $group) {
+            $currentIds[$group->name] ??= $group->id;
+        }
+
+        foreach (array_values(array_filter(is_array($groups) ? $groups : [], 'is_array')) as $i => $group) {
+            $name = (string)($group['name'] ?? '');
+            $imported[$currentIds[$name] ?? 'new' . $i] = ['name' => $name, 'sortOrder' => (int)($group['sortOrder'] ?? 0)] + $group;
+            unset($currentIds[$name]);
+        }
+
+        return $imported;
+    }
+
+    /**
+     * Adds the field's other block types to the end of the groups they're in. Neo puts a block type in the group
+     * before it, so the order decides. One whose group isn't in the file goes before the first group.
+     *
+     * @param BlockType[] $blockTypes
+     */
+    private function _addKeptBlockTypes(array $settings, array $blockTypes, NeoField $field): array
+    {
+        $groupNames = [];
+        $sections = ['' => []];
+        $items = [];
+
+        foreach ($field->getGroups() as $group) {
+            $groupNames[$group->id] = $group->name;
+        }
+
+        foreach ($settings['blockTypes'] as $key => $blockType) {
+            $items[] = ['blockTypes', $key, (int)(is_array($blockType) ? $blockType['sortOrder'] : $blockType->sortOrder)];
+        }
+
+        foreach ($settings['groups'] as $key => $group) {
+            $items[] = ['groups', $key, $group['sortOrder']];
+        }
+
+        usort($items, static fn(array $a, array $b) => $a[2] <=> $b[2]);
+        $section = '';
+
+        foreach ($items as [$type, $key]) {
+            if ($type === 'groups') {
+                $section = $key;
+            }
+
+            $sections[$section][] = [$type, $key];
+        }
+
+        foreach ($blockTypes as $blockType) {
+            $groupName = $groupNames[$blockType->groupId] ?? null;
+            $section = '';
+
+            foreach ($settings['groups'] as $key => $group) {
+                if ($groupName !== null && $group['name'] === $groupName) {
+                    $section = $key;
+
+                    break;
+                }
+            }
+
+            $settings['blockTypes']['kept' . $blockType->id] = clone $blockType;
+            $sections[$section][] = ['blockTypes', 'kept' . $blockType->id];
+        }
+
+        foreach (array_merge(...array_values($sections)) as $i => [$type, $key]) {
+            if (is_array($settings[$type][$key])) {
+                $settings[$type][$key]['sortOrder'] = $i + 1;
+            } else {
+                $settings[$type][$key]->sortOrder = $i + 1;
+            }
+        }
+
+        return $settings;
+    }
+
+    /**
+     * Returns one of the field's own block types with the settings and layout from the file.
+     */
+    private function _updatedBlockType(NeoField $field, BlockType $current, array $config, FieldContext $context, string $fieldName): BlockType
+    {
+        $layoutConfig = is_array($config['fieldLayout'] ?? null) ? $config['fieldLayout'] : null;
+        unset($config['fieldLayout']);
+
+        // An entry type gives its block type its name and layout, so that stays as it is here.
+        if (!empty($current->entryTypeId)) {
+            $config['entryType'] = $current->entryTypeId;
+        } else {
+            $config['fieldLayoutId'] = $current->fieldLayoutId ?: -1;
+        }
+
+        // Neo only accepts a saved layout in a config, so set the new one on the block type it makes.
+        $holder = new NeoField(['id' => $field->id]);
+        $holder->setBlockTypes([$current->id => $config]);
+        $blockType = $holder->getBlockTypes()[0];
+        $blockType->uid = $current->uid;
+
+        if ($layoutConfig !== null && empty($current->entryTypeId)) {
+            $currentLayout = $current->getFieldLayout();
+            $layoutConfig = $this->prepareImportedLayout($layoutConfig, $context, $fieldName, (string)($config['name'] ?? ''), $currentLayout);
+            $fieldLayout = FieldManager::$plugin->getService()->createFieldLayoutFromConfig($layoutConfig, Block::class);
+            $fieldLayout->id = $current->fieldLayoutId;
+
+            if ($currentLayout->uid) {
+                $fieldLayout->uid = $currentLayout->uid;
+            }
+
+            $blockType->setFieldLayout($fieldLayout);
+            $blockType->fieldLayoutId = $current->fieldLayoutId;
+        }
+
+        return $blockType;
     }
 }

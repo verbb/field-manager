@@ -4,13 +4,25 @@
 
 ### Fixed
 - Fixed adding a tag, or turning a health check on or off, resetting the plugin’s other settings.
+- Fixed Content Block fields being imported without their sub-fields, and updates emptying them.
+- Fixed cloned Content Block fields sharing their layout with the original.
+- Fixed updating Matrix fields from another project’s export replacing their entry types.
+- Fixed importing a Neo field with block type groups changing the groups of another Neo field.
+- Fixed updating Neo fields from an import file.
 - Fixed an error on the Fields, Health and Import pages on Craft 5.5 and earlier.
 - Fixed an error when cloning or importing Matrix fields on Craft 5.5 and earlier.
 - Fixed an error when importing a Neo field with the `field-manager/import` command, when one of its block types has no fields.
+- Fixed cloned, imported and updated Matrix fields losing the names, handles and descriptions they give their entry types.
+- Fixed cloned entry types losing their card fields, thumbnail and generated fields.
+- Fixed field conditions not working in imported Matrix and Neo fields.
+- Fixed imported Matrix fields losing their card fields, thumbnails and default index columns.
+- Fixed changes to entry types and block types being ignored when cloning a field.
 - Fixed imports and clones losing a field’s tip and warning.
+- Fixed entry types shared by several Matrix fields being imported more than once.
 - Fixed an error when importing a file that lists a Matrix or Neo field before the fields it uses.
 - Fixed retrying a partly failed import creating the successful fields again.
 - Fixed an error when importing hundreds of fields at once from the Import page.
+- Fixed the import review not showing when a field’s entry types or block types differ.
 - Fixed the import review not warning about nested fields that can’t be imported.
 - Fixed the import review suggesting choices it doesn’t offer when a handle belongs to another type of field.
 - Fixed the import review suggesting a handle that another field in the file uses.

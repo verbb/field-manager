@@ -156,6 +156,14 @@
                                                 <p>{{ ('map' in item.actions ? 'Used by “{name}”. Choose a new handle, or keep or update that field.' : 'Used by “{name}”, which is a different type of field. Choose a new handle.') | t('field-manager', { name: item.existingFieldName }) }}</p>
                                             {% endif %}
 
+                                            {% if item.keptEntryTypes %}
+                                                <p>{{ 'Different in the file, but kept as they are here because other fields can use them: {entryTypes}.' | t('field-manager', { entryTypes: item.keptEntryTypes | join(', ') }) }}</p>
+                                            {% endif %}
+
+                                            {% if item.keptBlockTypes %}
+                                                <p>{{ 'Kept here, though they aren’t in the file: {blockTypes}.' | t('field-manager', { blockTypes: item.keptBlockTypes | join(', ') }) }}</p>
+                                            {% endif %}
+
                                             {% if item.strippedSettings %}
                                                 <p>{{ 'Left out of the export because they looked like credentials: {settings}. Set them on this site after importing.' | t('field-manager', { settings: item.strippedSettings | join(', ') }) }}</p>
                                             {% endif %}

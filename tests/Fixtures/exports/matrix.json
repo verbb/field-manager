@@ -93,7 +93,8 @@
                         "slugTranslationMethod": "site",
                         "slugTranslationKeyFormat": null,
                         "showStatusField": true
-                    }
+                    },
+                    "overrides": []
                 },
                 {
                     "name": "Image Block",
@@ -165,7 +166,8 @@
                         "slugTranslationMethod": "site",
                         "slugTranslationKeyFormat": null,
                         "showStatusField": true
-                    }
+                    },
+                    "overrides": []
                 }
             ]
         },

@@ -65,6 +65,26 @@ it('combines two tags when one is renamed to match the other', function() {
     }
 });
 
+it('works out renames from the tags the settings page listed, and keeps ones added since', function() {
+    $tags = FieldManager::$plugin->getTags();
+    $first = Fixtures::plainText();
+    $second = Fixtures::plainText();
+
+    try {
+        $tags->saveFieldTags([$first->uid], ['Two'], []);
+        $tags->saveFieldTags([$second->uid], ['Added'], []);
+
+        // The page was opened when One and Two were listed. One has been deleted since, and Added is new.
+        $settings = $tags->prepareTagSettings([['name' => 'One', 'original' => 'One'], ['name' => 'Two', 'original' => 'Two']], ['One', 'Two']);
+
+        expect(array_column($settings['tags'], 'name'))->toBe(['One', 'Two', 'Added'])
+            ->and($settings['fieldTags'][$first->uid])->toBe(['Two'])
+            ->and($settings['fieldTags'][$second->uid])->toBe(['Added']);
+    } finally {
+        clearTags();
+    }
+});
+
 it('doesn’t read a hidden label as a name', function() {
     expect(Usage::getVisibleLabel('__blank__'))->toBeNull()
         ->and(Usage::getVisibleLabel(''))->toBeNull()

@@ -17,6 +17,12 @@
 {# An empty value keeps the table's input in the request when every row is removed, so deleting the last tag saves. #}
 <input type="hidden" name="tagRows" value="">
 
+{# The names as they are now, so saving still knows which tag each row was if the tags change while this page is open. An empty value says there were none. #}
+<input type="hidden" name="listedTags" value="">
+{% for tag in tags %}
+    <input type="hidden" name="listedTags[]" value="{{ tag.name }}">
+{% endfor %}
+
 {% set rows = {} %}
 {% for tag in tags %}
     {% set rows = rows | merge({ ('t' ~ loop.index0): {

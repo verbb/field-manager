@@ -124,9 +124,10 @@ class Tags extends Component
      *
      * @param array $rows Each `['name' => string, 'color' => ?string, 'original' => ?string]`, in order. `original`
      * is the tag's name before this save, or empty for a new tag.
+     * @param string[]|null $listed The tags the page listed, if they may have changed since. Tags added after that are kept.
      * @return array{tags: array, fieldTags: array}
      */
-    public function prepareTagSettings(array $rows): array
+    public function prepareTagSettings(array $rows, ?array $listed = null): array
     {
         /* @var Settings $settings */
         $settings = FieldManager::$plugin->getSettings();
@@ -152,8 +153,17 @@ class Tags extends Component
             }
         }
 
+        $current = $this->getAllTags();
+        $listed ??= array_column($current, 'name');
+
+        foreach ($current as $tag) {
+            if (!in_array($tag['name'], $listed, true) && !in_array($tag['name'], array_column($definitions, 'name'), true)) {
+                $definitions[] = ['name' => $tag['name'], 'color' => $tag['color']];
+            }
+        }
+
         // Tags that were listed before this save but aren't now have been deleted, so they come off fields too.
-        $deleted = array_diff(array_column($this->getAllTags(), 'name'), array_keys($renames));
+        $deleted = array_diff($listed, array_keys($renames));
         $fieldTags = [];
 
         foreach ($settings->fieldTags as $fieldUid => $names) {

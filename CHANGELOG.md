@@ -41,6 +41,7 @@
 - Fixed “Replace in layouts” saying that content stays with the replaced field.
 - Fixed a blank navigation item when the Plugin Name setting is empty.
 - Fixed fields losing a tag when another tag was renamed to match it.
+- Fixed tags moving to other fields when the tags changed while the Tags settings page was open.
 - Fixed tags with a numeric name losing their colour on the Fields page.
 - Fixed fill rates and delete warnings leaving out fields in Content Blocks.
 - Fixed fill rates and delete warnings for fields used more than once in a layout.

@@ -12,7 +12,8 @@ class SettingsController extends BaseSettingsController
 
     /**
      * The Tags page posts its table as `tagRows`. Rows keyed `t0`, `t1` and so on are the tags it listed, in order,
-     * so renames and deletions can be carried over to the fields that have them.
+     * so renames and deletions can be carried over to the fields that have them. It posts their names as `listedTags`,
+     * as the tags may have changed since the page was opened.
      */
     protected function prepareSubmittedSettings(array $settings): array
     {
@@ -22,6 +23,11 @@ class SettingsController extends BaseSettingsController
 
         $tags = FieldManager::$plugin->getTags();
         $listed = array_column($tags->getAllTags(), 'name');
+
+        if (array_key_exists('listedTags', $settings)) {
+            $listed = is_array($settings['listedTags']) ? array_values($settings['listedTags']) : [];
+        }
+
         $rows = [];
 
         foreach ((array)($settings['tagRows'] ?: []) as $key => $row) {
@@ -34,8 +40,8 @@ class SettingsController extends BaseSettingsController
             ];
         }
 
-        unset($settings['tagRows']);
+        unset($settings['tagRows'], $settings['listedTags']);
 
-        return array_merge($settings, $tags->prepareTagSettings($rows));
+        return array_merge($settings, $tags->prepareTagSettings($rows, $listed));
     }
 }

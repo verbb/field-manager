@@ -17,6 +17,7 @@
 - Fixed layouts not showing in the Fields page’s sidebar on Craft 5.8.0 and earlier.
 - Fixed column choices on the Fields page resetting after a change.
 - Fixed tagged fields sorting in the wrong place by name.
+- Fixed links to a deleted or renamed tag opening an empty Fields page.
 - Fixed “Save as a new field” adding “Copy” to a name that was changed.
 - Fixed a blank navigation item when the Plugin Name setting is empty.
 - Fixed fields losing a tag when another tag was renamed to match it.

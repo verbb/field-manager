@@ -123,9 +123,10 @@ export function mountFields(root: HTMLElement): void {
     const sources = [...document.querySelectorAll<HTMLAnchorElement>('#sidebar [data-source]')];
     const refresh = () => void refreshPage();
 
-    // A source that's gone, such as a layout deleted since the link was made, falls back to every field.
+    // A source that's gone, such as a layout or tag deleted since the link was made, falls back to every field.
     const currentLayout = (): LayoutSource | null => (state.source.startsWith('layout:') ? layoutsById.get(state.source.slice(7)) ?? null : null);
     if (state.source.startsWith('layout:') && !currentLayout()) state.source = 'all';
+    if (state.source.startsWith('tag:') && !allTags.includes(state.source.slice(4))) state.source = 'all';
 
     // A layout's rows are its fields in layout order, under the label and handle the layout gives them.
     const layoutRows = (layout: LayoutSource): LayoutRow[] => layout.fields.flatMap((item) => {

@@ -1,7 +1,8 @@
 {% extends '_layouts/cp' %}
 
 {# Admins can view Field Manager where admin changes are off; screens that change fields add their own check. #}
-{% requireAdmin false %}
+{# Craft's requireAdmin tag only takes an argument from 5.6. #}
+{% do craft.app.controller.requireAdmin(false) %}
 {% set canMakeChanges = craft.app.config.general.allowAdminChanges %}
 
 {% do view.registerAssetBundle('verbb\\fieldmanager\\web\\assets\\cp\\FieldManagerAsset') %}

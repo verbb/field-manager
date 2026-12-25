@@ -122,7 +122,7 @@
                                     >
                                         <td class="field-manager-plan-lead">
                                             {% if item.diff %}
-                                                <button type="button" class="field-manager-plan-diff-toggle" aria-expanded="false" data-diff-toggle="{{ item.key }}" aria-label="{{ '{count, plural, =1{# setting differs} other{# settings differ}}' | t('field-manager', { count: item.diff | length }) }}">{{ iconSvg('chevron-right') }}</button>
+                                                <button type="button" class="field-manager-plan-diff-toggle" aria-expanded="false" data-diff-toggle="{{ item.key }}" aria-label="{{ '{count, plural, =1{# setting differs} other{# settings differ}}' | t('field-manager', { count: item.diff | length }) }}">{{ iconSvg('angle-right') }}</button>
                                             {% else %}
                                                 <span class="cp-icon small" aria-hidden="true">{{ (icons[item.key] ?? '') | raw }}</span>
                                             {% endif %}

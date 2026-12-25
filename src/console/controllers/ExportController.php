@@ -51,6 +51,20 @@ class ExportController extends Controller
     }
 
     /**
+     * Yii needs at least one value for a variadic argument, so `--all` on its own never reached the action.
+     */
+    public function bindActionParams($action, $params): array
+    {
+        if ($action->id === 'index' && !$params) {
+            Craft::$app->requestedParams ??= [];
+
+            return [];
+        }
+
+        return parent::bindActionParams($action, $params);
+    }
+
+    /**
      * Exports the fields with the given handles, or every field with --all.
      */
     public function actionIndex(string ...$handles): int

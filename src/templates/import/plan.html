@@ -119,6 +119,7 @@
                                         data-source-uid="{{ item.sourceUid }}"
                                         data-dependencies="{{ item.dependencies | json_encode }}"
                                         data-name="{{ item.name }}"
+                                        data-unavailable="{{ item.status == 'blocked' and not item.existingFieldId ? '1' : '0' }}"
                                     >
                                         <td class="field-manager-plan-lead">
                                             {% if item.diff %}

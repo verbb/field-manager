@@ -187,6 +187,8 @@ class Import extends Component
                 $item->status = ImportPlanItem::STATUS_BLOCKED;
                 $item->issue = $issue;
                 $item->actions = [ImportPlanItem::ACTION_SKIP];
+                // Layouts that use this field still find it if it's already here.
+                $item->existingFieldId = $item->sourceUid ? $fieldsService->getFieldByUid($item->sourceUid)?->id : null;
                 $items[] = $item;
 
                 continue;

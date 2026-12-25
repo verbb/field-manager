@@ -21,6 +21,8 @@ interface PlanRow {
     row: HTMLTableRowElement;
     select: HTMLSelectElement | null;
     status: string;
+    // Can't be imported, and isn't on this site either.
+    unavailable: boolean;
     name: string;
     sourceUid: string;
     dependencies: string[];
@@ -42,6 +44,7 @@ export function mountImportPlan(root: HTMLElement): void {
         row,
         select: row.querySelector<HTMLSelectElement>('select[name$="[action]"]'),
         status: row.dataset.status ?? '',
+        unavailable: row.dataset.unavailable === '1',
         name: row.dataset.name ?? '',
         sourceUid: row.dataset.sourceUid ?? '',
         dependencies: ((safeJson(row.dataset.dependencies ?? '[]') as unknown[] | null) ?? []).map(String),
@@ -59,7 +62,7 @@ export function mountImportPlan(root: HTMLElement): void {
             const missing = ['create', 'update'].includes(action)
                 ? item.dependencies
                     .map((uid) => bySourceUid.get(uid))
-                    .filter((dependency): dependency is PlanRow => !!dependency && ['new', 'conflict'].includes(dependency.status) && dependency.select?.value === 'skip')
+                    .filter((dependency): dependency is PlanRow => !!dependency && (dependency.unavailable || (['new', 'conflict'].includes(dependency.status) && dependency.select?.value === 'skip')))
                 : [];
 
             item.warning.hidden = !missing.length;

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use craft\fields\Matrix;
+use craft\fields\Color;
 use craft\fields\PlainText;
 use Tests\Support\Fixtures;
 use Tests\Support\ImportRunner;
@@ -258,4 +259,53 @@ it('keeps settings already on the field over the old shared CKEditor config', fu
     ]]);
 
     expect(Craft::$app->getFields()->getFieldByHandle($handle)->toolbar)->toBe(['heading']);
+});
+
+it('gives settings the file is too old to have the value Craft gives older fields', function() {
+    $handle = 'oldColor' . Fixtures::suffix();
+    $file = json_encode([['name' => 'Old Color', 'handle' => $handle, 'type' => Color::class, 'settings' => ['palette' => [], 'defaultColor' => null]]]);
+
+    $result = ImportRunner::run($file);
+    $fields = Craft::$app->getFields();
+    $field = $fields->getFieldByHandle($handle);
+
+    expect($result['errors'])->toBe([])
+        ->and($field)->toBeInstanceOf(Color::class)
+        ->and($field->allowCustomColors)->toBeTrue();
+});
+
+it('keeps an existing field’s value for settings the file is too old to have', function() {
+    $handle = 'keptColor' . Fixtures::suffix();
+    $fields = Craft::$app->getFields();
+    $palette = [['color' => '#ff0000', 'label' => 'Red', 'default' => true]];
+    $field = $fields->createField(['type' => Color::class, 'name' => 'Kept Color', 'handle' => $handle, 'settings' => ['palette' => $palette, 'allowCustomColors' => false]]);
+    expect($fields->saveField($field))->toBeTrue();
+
+    $import = FieldManager::$plugin->getImport();
+    $data = $import->getData(json_encode([['name' => 'Kept Color', 'handle' => $handle, 'type' => Color::class, 'settings' => ['palette' => [['color' => '#00ff00', 'label' => 'Green', 'default' => true]]]]]));
+    $plan = $import->createPlan($data);
+    $result = $import->applyPlan($plan, [$plan->items[0]->key => ['action' => 'update']], true);
+    $fields->refreshFields();
+    $updated = $fields->getFieldByHandle($handle);
+
+    expect($result->failed)->toBe([])
+        ->and($updated->id)->toBe($field->id)
+        ->and($updated->palette[0]['color'])->toBe('#00ff00')
+        ->and($updated->allowCustomColors)->toBeFalse();
+});
+
+it('turns custom colors on, and says so, when an older file would leave a Color field with no colors', function() {
+    $handle = 'emptyColor' . Fixtures::suffix();
+    $fields = Craft::$app->getFields();
+    $field = $fields->createField(['type' => Color::class, 'name' => 'Empty Color', 'handle' => $handle, 'settings' => ['palette' => [['color' => '#ff0000', 'label' => 'Red', 'default' => true]], 'allowCustomColors' => false]]);
+    expect($fields->saveField($field))->toBeTrue();
+
+    $import = FieldManager::$plugin->getImport();
+    $plan = $import->createPlan($import->getData(json_encode([['name' => 'Empty Color', 'handle' => $handle, 'type' => Color::class, 'settings' => ['presets' => [], 'defaultColor' => null]]])));
+    $result = $import->applyPlan($plan, [$plan->items[0]->key => ['action' => 'update']], true);
+    $fields->refreshFields();
+
+    expect(array_column($plan->items[0]->diff, 'setting'))->toContain('allowCustomColors')
+        ->and($result->failed)->toBe([])
+        ->and($fields->getFieldByHandle($handle)->allowCustomColors)->toBeTrue();
 });

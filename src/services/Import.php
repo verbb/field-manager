@@ -16,6 +16,7 @@ use verbb\fieldmanager\models\ImportResult;
 use Craft;
 use craft\base\FieldInterface;
 use craft\fieldlayoutelements\CustomField;
+use craft\fields\Color;
 use craft\fields\Matrix;
 use craft\helpers\ArrayHelper;
 use craft\helpers\Component as ComponentHelper;
@@ -42,6 +43,15 @@ class Import extends Component
 
     // Settings holding nested definitions, which a settings comparison describes separately.
     private const NESTED_SETTINGS = ['entryTypes', 'blockTypes', 'groups', 'fieldLayouts', 'ckeConfig'];
+
+    // Settings later Craft 5 releases added with a different default for new fields, and the value Craft gives fields that were
+    // there before. Craft only does that for fields with an ID.
+    private const ADDED_SETTINGS = [
+        'craft\fields\Color' => ['allowCustomColors' => true, 'fullGraphqlData' => false],
+        'craft\fields\Entries' => ['showUnpermittedSections' => true, 'showUnpermittedEntries' => true],
+        'craft\fields\Icon' => ['includeProIcons' => true, 'fullGraphqlData' => false],
+        'craft\fields\Link' => ['fullGraphqlData' => false],
+    ];
 
     // How long an import waits on its Review step, in seconds.
     private const PENDING_IMPORT_DURATION = 86400;
@@ -619,7 +629,7 @@ class Import extends Component
         $context->existingField = $existing;
 
         try {
-            $settings = $handler->prepareImport($fieldInfo, $settings, $context);
+            $settings = $handler->prepareImport($fieldInfo, $this->_addMissingSettings($type, $settings, $existing), $context);
             $field = $fieldsService->createField($fieldConfig + ['settings' => $settings]);
 
             // Send off to Craft's native fieldSave service for heavy lifting.
@@ -642,6 +652,25 @@ class Import extends Component
         $this->_logFailure($fieldInfo, $errors);
 
         return [$errors, null];
+    }
+
+    /**
+     * Fills in settings Craft has added since the file was exported, so the field works as it did there. An update keeps
+     * the existing field's own value, as the file doesn't have one.
+     */
+    private function _addMissingSettings(string $type, array $settings, ?FieldInterface $existing): array
+    {
+        // Craft won't save a Color field that has neither colors to choose from nor custom ones, so an update can't keep that off.
+        $needsCustomColors = $type === Color::class && empty($settings['palette']) && empty($settings['presets']);
+
+        foreach (self::ADDED_SETTINGS[$type] ?? [] as $setting => $default) {
+            if (!array_key_exists($setting, $settings) && property_exists($type, $setting)) {
+                $keep = $existing instanceof $type && !($setting === 'allowCustomColors' && $needsCustomColors);
+                $settings[$setting] = $keep ? $existing->$setting : $default;
+            }
+        }
+
+        return $settings;
     }
 
     private function _normaliseSettings(mixed $settings): array
@@ -704,6 +733,7 @@ class Import extends Component
      */
     private function _compareWithField(array $fieldInfo, array $settings, FieldInterface $field, array $fieldHandles): array
     {
+        $settings = $this->_addMissingSettings($field::class, $settings, $field);
         $changes = [];
 
         foreach (['name', 'instructions', 'searchable', 'translationMethod', 'translationKeyFormat', ...Cloning::newerFieldAttributes()] as $attribute) {

@@ -2,6 +2,7 @@
 namespace verbb\fieldmanager\controllers;
 
 use verbb\fieldmanager\FieldManager;
+use verbb\fieldmanager\services\Cloning;
 
 use Craft;
 use craft\base\Field;
@@ -53,6 +54,10 @@ class FieldsController extends BaseCpController
             'settings' => $origin->getSettings(),
         ]);
 
+        foreach (Cloning::newerFieldAttributes() as $attribute) {
+            $clone->$attribute = $origin->$attribute;
+        }
+
         // Craft's own field screen, with its admin checks, run on the clone.
         $craftController = new CraftFieldsController('fields', Craft::$app);
 
@@ -99,7 +104,7 @@ class FieldsController extends BaseCpController
             'settings' => $this->request->getBodyParam(sprintf('types.%s', Html::id($type))),
         ];
 
-        // Craft's screen has tip and warning inputs from Craft 5.? on; older versions don't have the properties.
+        // Craft's screen has tip and warning inputs from Craft 5.12 on; older versions don't have the properties.
         foreach (['tip', 'warning'] as $property) {
             if (property_exists(Field::class, $property)) {
                 $config[$property] = $this->request->getBodyParam($property);

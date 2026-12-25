@@ -10,6 +10,7 @@ use Tests\Support\CpActionRequest;
 use Tests\Support\ExportShape;
 use Tests\Support\Fixtures;
 use verbb\fieldmanager\FieldManager;
+use verbb\fieldmanager\services\Cloning;
 
 /*
  * Characterises the export JSON format. Decision D1 makes this format a public contract:
@@ -22,7 +23,7 @@ it('exports each field as the documented flat object', function() {
 
     expect($export)->toHaveCount(1)
         // The original keys every Field Manager version reads, then the 4.2 additions older versions ignore.
-        ->and(array_keys($export[0]))->toBe(['name', 'handle', 'instructions', 'required', 'searchable', 'translationMethod', 'translationKeyFormat', 'type', 'settings', 'uid', '_fieldManager'])
+        ->and(array_keys($export[0]))->toBe(['name', 'handle', 'instructions', 'required', 'searchable', 'translationMethod', 'translationKeyFormat', 'type', 'settings', 'uid', '_fieldManager', ...Cloning::newerFieldAttributes()])
         ->and($export[0]['uid'])->toBe($field->uid)
         ->and($export[0]['_fieldManager']['formatVersion'])->toBe(2)
         ->and($export[0]['type'])->toBe(PlainText::class)

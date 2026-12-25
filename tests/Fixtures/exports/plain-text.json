@@ -22,6 +22,8 @@
             "formatVersion": 2,
             "craftVersion": "<craftVersion>",
             "pluginVersion": "<pluginVersion>"
-        }
+        },
+        "tip": null,
+        "warning": null
     }
 ]

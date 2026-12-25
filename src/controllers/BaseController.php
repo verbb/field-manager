@@ -4,6 +4,7 @@ namespace verbb\fieldmanager\controllers;
 use verbb\fieldmanager\FieldManager;
 use verbb\fieldmanager\models\ImportPlan;
 use verbb\fieldmanager\models\Settings;
+use verbb\fieldmanager\services\Cloning;
 use verbb\fieldmanager\services\Insights;
 
 use Craft;
@@ -197,7 +198,7 @@ class BaseController extends BaseCpController
             'translationMethod' => $this->request->getBodyParam('translationMethod', $originField->translationMethod),
             'translationKeyFormat' => $this->request->getBodyParam('translationKeyFormat', $originField->translationKeyFormat),
             'settings' => $this->_getFieldSettings($type),
-        ]);
+        ] + $this->_newerFieldAttributes($originField));
 
         $reuseEntryTypes = (bool)$this->request->getBodyParam('reuseEntryTypes', false);
 
@@ -233,7 +234,7 @@ class BaseController extends BaseCpController
             'translationMethod' => $this->request->getBodyParam('translationMethod', $existingField?->translationMethod ?? Field::TRANSLATION_METHOD_NONE),
             'translationKeyFormat' => $this->request->getBodyParam('translationKeyFormat', $existingField?->translationKeyFormat),
             'settings' => $this->_getFieldSettings($type),
-        ]);
+        ] + $this->_newerFieldAttributes($existingField));
 
         if (!$fieldsService->saveField($field)) {
             return $this->asFailure($this->_firstErrorMessage($field, Craft::t('field-manager', 'Couldn’t save the field.')), [
@@ -272,7 +273,7 @@ class BaseController extends BaseCpController
             'translationMethod' => $this->request->getBodyParam('translationMethod', $originField->translationMethod),
             'translationKeyFormat' => $this->request->getBodyParam('translationKeyFormat', $originField->translationKeyFormat),
             'settings' => $this->_getFieldSettings($type),
-        ]);
+        ] + $this->_newerFieldAttributes($originField));
 
         if (!FieldManager::$plugin->getCloning()->cloneField($field, $originField)) {
             return $this->asModelFailure($field, Craft::t('field-manager', 'Couldn’t save the field.'), 'field');
@@ -680,6 +681,21 @@ class BaseController extends BaseCpController
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Returns submitted values for attributes that only newer Craft versions have. Those that weren't submitted
+     * keep the given field's values.
+     */
+    private function _newerFieldAttributes(?FieldInterface $field): array
+    {
+        $values = [];
+
+        foreach (Cloning::newerFieldAttributes() as $attribute) {
+            $values[$attribute] = $this->request->getBodyParam($attribute, $field?->$attribute) ?: null;
+        }
+
+        return $values;
+    }
 
     /**
      * The import plan screen, with where the file came from and each field type's icon.

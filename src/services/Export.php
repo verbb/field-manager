@@ -142,6 +142,10 @@ class Export extends Component
             ],
         ];
 
+        foreach (Cloning::newerFieldAttributes() as $attribute) {
+            $export[$attribute] = $field->$attribute;
+        }
+
         if ($stripped) {
             $export['_fieldManager']['strippedSettings'] = $stripped;
         }

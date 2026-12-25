@@ -6,6 +6,7 @@ use verbb\fieldmanager\integrations\fields\CkEditor;
 use verbb\fieldmanager\models\FieldContext;
 
 use Craft;
+use craft\base\Field;
 use craft\base\FieldInterface;
 use craft\models\EntryType;
 
@@ -15,6 +16,21 @@ use Throwable;
 
 class Cloning extends Component
 {
+    // Static Methods
+    // =========================================================================
+
+    /**
+     * Returns the field attributes this version of Craft has beyond the ones every Craft 5 version has.
+     *
+     * @return string[]
+     */
+    public static function newerFieldAttributes(): array
+    {
+        // Craft added these in 5.12.
+        return array_values(array_filter(['tip', 'warning'], static fn($attribute) => property_exists(Field::class, $attribute)));
+    }
+
+
     // Public Methods
     // =========================================================================
 

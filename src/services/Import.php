@@ -527,6 +527,12 @@ class Import extends Component
             'type' => $type,
         ];
 
+        // Files from before Field Manager exported these leave the existing field's values alone.
+        foreach (Cloning::newerFieldAttributes() as $attribute) {
+            $value = array_key_exists($attribute, $fieldInfo) ? $fieldInfo[$attribute] : $existing?->$attribute;
+            $fieldConfig[$attribute] = is_scalar($value) && $value !== '' ? (string)$value : null;
+        }
+
         // An update keeps the existing field's identity, so its content and references stay attached.
         if ($existing) {
             $fieldConfig += [
@@ -634,7 +640,7 @@ class Import extends Component
     {
         $changes = [];
 
-        foreach (['name', 'instructions', 'searchable', 'translationMethod', 'translationKeyFormat'] as $attribute) {
+        foreach (['name', 'instructions', 'searchable', 'translationMethod', 'translationKeyFormat', ...Cloning::newerFieldAttributes()] as $attribute) {
             if (array_key_exists($attribute, $fieldInfo) && $this->_canonical($fieldInfo[$attribute]) !== $this->_canonical($field->$attribute)) {
                 $changes[] = ['setting' => $attribute, 'here' => $this->_displayValue($field->$attribute), 'file' => $this->_displayValue($fieldInfo[$attribute])];
             }

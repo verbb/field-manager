@@ -56,3 +56,12 @@ it('asks for another review when a suggested handle has been taken since', funct
 
     expect($import->applyPlan($plan, [])->error)->not->toBeNull();
 });
+
+it('copies a field’s tip and warning into the clone editor', function() {
+    $field = Fixtures::plainText(['tip' => 'Keep it short', 'warning' => 'Shown to everyone']);
+    $result = CpActionRequest::run('fields/clone', AdminUser::findAdmin(), ['fieldId' => $field->id]);
+    $screen = $result['response']->getBehavior(CpScreenResponseBehavior::NAME);
+    $html = CpActionRequest::within(AdminUser::findAdmin(), fn() => ($screen->contentHtml)());
+
+    expect($html)->toContain('Keep it short')->toContain('Shown to everyone');
+})->skip(fn() => !property_exists(\craft\base\Field::class, 'tip'), 'Craft 5.12 added field tips and warnings.');

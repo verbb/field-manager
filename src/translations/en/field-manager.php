@@ -301,6 +301,7 @@ return [
   'These fields’ settings differ. The field you keep decides the settings, so check them before you merge.' => 'These fields’ settings differ. The field you keep decides the settings, so check them before you merge.',
   'They have a value in {count, plural, =1{# element} other{# elements}}, which will be deleted.' => 'They have a value in {count, plural, =1{# element} other{# elements}}, which will be deleted.',
   'They’ll be removed from {count, plural, =1{# field layout} other{# field layouts}}.' => 'They’ll be removed from {count, plural, =1{# field layout} other{# field layouts}}.',
+  'They’re used in the same layout, which can only have one of them after merging.' => 'They’re used in the same layout, which can only have one of them after merging.',
   'This Site' => 'This Site',
   'This export has no fields in it. Choose another file.' => 'This export has no fields in it. Choose another file.',
   'This field has no type.' => 'This field has no type.',

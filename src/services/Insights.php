@@ -461,6 +461,12 @@ class Insights extends Component
     {
         [$mergeable, $reason] = $this->_canMerge($members);
 
+        // A layout can only have one of these fields once, so Craft won't merge two that share a layout.
+        if ($mergeable && !$members[0]::isMultiInstance() && $this->_shareLayout($members)) {
+            $mergeable = false;
+            $reason = Craft::t('field-manager', 'They’re used in the same layout, which can only have one of them after merging.');
+        }
+
         return [
             'fields' => array_map(static fn(FieldInterface $field) => [
                 'id' => $field->id,
@@ -512,6 +518,25 @@ class Insights extends Component
         }
 
         return [false, $firstReason];
+    }
+
+    private function _shareLayout(array $members): bool
+    {
+        $seen = [];
+
+        foreach ($members as $member) {
+            foreach (Craft::$app->getFields()->findFieldUsages($member) as $layout) {
+                $key = $layout->uid ?? spl_object_id($layout);
+
+                if (($seen[$key] ?? $member->id) !== $member->id) {
+                    return true;
+                }
+
+                $seen[$key] = $member->id;
+            }
+        }
+
+        return false;
     }
 
     private function _fieldItems(array $fields, ?callable $detail = null): array

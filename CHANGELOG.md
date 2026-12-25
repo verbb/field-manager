@@ -20,6 +20,7 @@
 - Fixed entry types used by CKEditor fields being listed as unused.
 - Fixed the user and address field layouts being shown as unused or without a name.
 - Fixed Health saying Craft can’t merge some Matrix fields that it can.
+- Fixed Health offering to merge fields that Craft can’t merge because they’re in the same layout.
 
 ## 4.2.0 - 2026-12-24
 

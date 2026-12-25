@@ -103,6 +103,7 @@ class Usage extends Component
                         'group' => $owner['group'],
                         'url' => $owner['url'],
                         'layoutId' => $layout->id,
+                        'elementUid' => $element->uid,
                         'label' => $element->label ?: null,
                         'handle' => $element->handle ?: null,
                         'nestedIn' => $owner['entryTypeId'] ? ($nestedIn[$owner['entryTypeId']] ?? []) : [],
@@ -283,6 +284,7 @@ class Usage extends Component
 
                         $fields[] = [
                             'native' => false,
+                            'elementUid' => $element->uid,
                             'label' => $element->label ?: $field->name,
                             'fieldId' => $field->id,
                             'name' => $field->name,

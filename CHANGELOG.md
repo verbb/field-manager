@@ -23,6 +23,11 @@
 - Fixed a blank navigation item when the Plugin Name setting is empty.
 - Fixed fields losing a tag when another tag was renamed to match it.
 - Fixed tags with a numeric name losing their colour on the Fields page.
+- Fixed fill rates and delete warnings leaving out fields in Content Blocks.
+- Fixed fill rates and delete warnings for fields used more than once in a layout.
+- Fixed fill rates counting relations and Matrix entries on elements that no longer have the field.
+- Fixed Matrix fields counting as filled after their entries are deleted.
+- Fixed fill rates counting blocks in drafts and revisions.
 - Fixed entry types used by CKEditor fields being listed as unused.
 - Fixed the user and address field layouts being shown as unused or without a name.
 - Fixed Health saying Craft can’t merge some Matrix fields that it can.

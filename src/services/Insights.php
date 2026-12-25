@@ -11,6 +11,7 @@ use craft\base\MergeableFieldInterface;
 use craft\db\Query;
 use craft\db\Table;
 use craft\fields\BaseRelationField;
+use craft\fields\ContentBlock;
 use craft\fields\Matrix;
 use craft\fields\MissingField;
 use craft\helpers\Json;
@@ -43,6 +44,12 @@ class Insights extends Component
 
     // JSON text that counts as empty, as Craft stores it in the content column.
     private const EMPTY_JSON = ['', '""', '[]', '{}', 'null'];
+
+    // Element types that only exist inside another element, so one without an owner is left over from a deleted draft.
+    private const NESTED_ONLY_TYPES = ['benf\neo\elements\Block', 'craft\elements\ContentBlock'];
+
+    // How many levels of nesting to check for a draft, revision or deleted element that the content belongs to.
+    private const MAX_OWNER_DEPTH = 5;
 
 
     // Public Methods
@@ -226,25 +233,31 @@ class Insights extends Component
         $fieldsService = Craft::$app->getFields();
         $owners = FieldManager::$plugin->getUsage()->getLayoutOwners();
         $fields = [];
+        $layouts = [];
 
         foreach ($fieldsService->getAllFields(false) as $field) {
             $fields[$field->uid] = ['filled' => 0, 'total' => 0, 'counted' => false, 'maxRelated' => null, 'instances' => []];
         }
 
         foreach ($fieldsService->getAllLayouts() as $layout) {
-            foreach ($this->_countLayout($layout) as $fieldUid => $instance) {
+            foreach ($this->_countLayout($layout) as $fieldUid => $counts) {
                 if (!isset($fields[$fieldUid])) {
                     continue;
                 }
 
-                $instance['owner'] = $owners[$layout->uid]['label'] ?? Craft::t('field-manager', 'Layout #{id}', ['id' => $layout->id]);
-                $instance['layoutId'] = $layout->id;
-                $fields[$fieldUid]['instances'][] = $instance;
+                $layouts[$fieldUid][] = $layout;
 
-                if ($instance['filled'] !== null) {
+                foreach ($counts['instances'] as $instance) {
+                    $instance['owner'] = $owners[$layout->uid]['label'] ?? Craft::t('field-manager', 'Layout #{id}', ['id' => $layout->id]);
+                    $instance['layoutId'] = $layout->id;
+                    $fields[$fieldUid]['instances'][] = $instance;
+                }
+
+                $fields[$fieldUid]['total'] += $counts['total'];
+
+                if ($counts['filled'] !== null) {
                     $fields[$fieldUid]['counted'] = true;
-                    $fields[$fieldUid]['filled'] += $instance['filled'];
-                    $fields[$fieldUid]['total'] += $instance['total'];
+                    $fields[$fieldUid]['filled'] += $counts['filled'];
                 }
             }
         }
@@ -253,9 +266,9 @@ class Insights extends Component
         // `RelationalFieldInterface`, but only an entry link adds a relation, so their content is counted instead.
         foreach ($fieldsService->getAllFields(false) as $field) {
             if ($field instanceof BaseRelationField) {
-                $fields[$field->uid] = $this->_relationCounts($field, $fields[$field->uid]);
+                $fields[$field->uid] = array_merge($fields[$field->uid], $this->_relationCounts($field, $layouts[$field->uid] ?? []));
             } elseif ($field instanceof Matrix) {
-                $fields[$field->uid] = $this->_matrixCounts($field, $fields[$field->uid]);
+                $fields[$field->uid] = array_merge($fields[$field->uid], $this->_matrixCounts($field, $layouts[$field->uid] ?? []));
             }
         }
 
@@ -285,18 +298,18 @@ class Insights extends Component
         $counts = [];
 
         foreach ($fieldsService->getAllLayouts() as $layout) {
-            foreach ($this->_countLayout($layout, array_keys($wanted)) as $fieldUid => $instance) {
-                if ($instance['filled'] !== null) {
-                    $counts[$wanted[$fieldUid]->id] = ($counts[$wanted[$fieldUid]->id] ?? 0) + $instance['filled'];
+            foreach ($this->_countLayout($layout, array_keys($wanted)) as $fieldUid => $layoutCounts) {
+                if ($layoutCounts['filled'] !== null) {
+                    $counts[$wanted[$fieldUid]->id] = ($counts[$wanted[$fieldUid]->id] ?? 0) + $layoutCounts['filled'];
                 }
             }
         }
 
         foreach ($wanted as $field) {
             if ($field instanceof Matrix) {
-                $counts[$field->id] = $this->_matrixCounts($field, ['filled' => 0, 'total' => 0, 'counted' => false, 'maxRelated' => null, 'instances' => []])['filled'];
+                $counts[$field->id] = $this->_matrixCounts($field)['filled'];
             } elseif ($field instanceof BaseRelationField) {
-                $counts[$field->id] = $this->_relationCounts($field, ['filled' => 0, 'total' => 0, 'counted' => false, 'maxRelated' => null, 'instances' => []])['filled'];
+                $counts[$field->id] = $this->_relationCounts($field)['filled'];
             }
         }
 
@@ -309,13 +322,15 @@ class Insights extends Component
 
     /**
      * Counts one layout's elements, and how many have a value for each content-column field, in one query.
+     * A field can be in a layout more than once. An element counts once for the field, however many of them it fills in.
      *
-     * @return array<string, array{label: ?string, handle: ?string, filled: ?int, total: int}> Keyed by field UID.
+     * @return array<string, array{filled: ?int, total: int, instances: array<array{elementUid: ?string, label: ?string, handle: ?string, filled: ?int, total: int}>}> Keyed by field UID.
      */
     private function _countLayout(FieldLayout $layout, ?array $onlyFieldUids = null): array
     {
         $db = Craft::$app->getDb();
         $instances = [];
+        $filledSql = [];
         $selects = ['total' => 'COUNT(DISTINCT [[elements.id]])'];
         $results = [];
 
@@ -333,14 +348,15 @@ class Insights extends Component
             }
 
             $alias = 'f' . count($instances);
-            $instances[$alias] = ['uid' => $fieldUid, 'label' => $element->label ?: null, 'handle' => $element->handle ?: null];
+            $instances[$alias] = ['uid' => $fieldUid, 'elementUid' => $element->uid, 'label' => $element->label ?: null, 'handle' => $element->handle ?: null];
 
             // Values stored in the content column; others (relations, Matrix) are counted elsewhere.
             if ($field::dbType() !== null && $field->getValueSql() !== null) {
                 $json = $db->getQueryBuilder()->jsonExtract('elements_sites.content', [$element->uid]);
                 $text = $db->getIsMysql() ? "CAST($json AS CHAR)" : "($json)::text";
                 $empty = implode(',', array_map(static fn(string $value) => $db->quoteValue($value), self::EMPTY_JSON));
-                $selects[$alias] = "COUNT(DISTINCT CASE WHEN $json IS NOT NULL AND $text NOT IN ($empty) THEN [[elements.id]] END)";
+                $filledSql[$fieldUid][$alias] = "($json IS NOT NULL AND $text NOT IN ($empty))";
+                $selects[$alias] = "COUNT(DISTINCT CASE WHEN {$filledSql[$fieldUid][$alias]} THEN [[elements.id]] END)";
             }
         }
 
@@ -348,56 +364,160 @@ class Insights extends Component
             return $results;
         }
 
+        $fieldAliases = [];
+
+        foreach ($filledSql as $fieldUid => $conditions) {
+            $fieldAliases[$fieldUid] = array_key_first($conditions);
+
+            if (count($conditions) > 1) {
+                $fieldAliases[$fieldUid] = 'any' . count($fieldAliases);
+                $selects[$fieldAliases[$fieldUid]] = 'COUNT(DISTINCT CASE WHEN ' . implode(' OR ', $conditions) . ' THEN [[elements.id]] END)';
+            }
+        }
+
         $row = (new Query())
             ->select($selects)
             ->from(['elements_sites' => Table::ELEMENTS_SITES])
             ->innerJoin(['elements' => Table::ELEMENTS], '[[elements.id]] = [[elements_sites.elementId]]')
-            ->where(['elements.fieldLayoutId' => $layout->id, 'elements.draftId' => null, 'elements.revisionId' => null, 'elements.dateDeleted' => null])
+            ->where($this->_layoutCondition([$layout]))
+            ->andWhere($this->_liveCondition())
             ->one() ?: [];
 
         foreach ($instances as $alias => $instance) {
-            $results[$instance['uid']] = [
+            $fieldUid = $instance['uid'];
+            $total = (int)($row['total'] ?? 0);
+
+            $results[$fieldUid] ??= [
+                'filled' => isset($fieldAliases[$fieldUid]) ? (int)($row[$fieldAliases[$fieldUid]] ?? 0) : null,
+                'total' => $total,
+                'instances' => [],
+            ];
+
+            $results[$fieldUid]['instances'][] = [
+                'elementUid' => $instance['elementUid'],
                 'label' => $instance['label'],
                 'handle' => $instance['handle'],
                 'filled' => array_key_exists($alias, $row) ? (int)$row[$alias] : null,
-                'total' => (int)($row['total'] ?? 0),
+                'total' => $total,
             ];
         }
 
         return $results;
     }
 
-    private function _relationCounts(FieldInterface $field, array $counts): array
+    /**
+     * Counts the elements that relate to something with the field, and the most that one of them relates to.
+     *
+     * @param FieldLayout[]|null $layouts Only count elements that use these layouts, or `null` for every stored value.
+     */
+    private function _relationCounts(FieldInterface $field, ?array $layouts = null): array
     {
-        $rows = (new Query())
-            ->select(['sourceId', 'related' => 'COUNT(*)'])
+        // A field that manages relations for each site stores each site's separately.
+        $relations = (new Query())
+            ->select(['relations.sourceId', 'related' => 'COUNT(*)'])
             ->from(['relations' => Table::RELATIONS])
             ->innerJoin(['elements' => Table::ELEMENTS], '[[elements.id]] = [[relations.sourceId]]')
-            ->where(['relations.fieldId' => $field->id, 'elements.draftId' => null, 'elements.revisionId' => null, 'elements.dateDeleted' => null])
-            ->groupBy(['sourceId'])
-            ->all();
+            ->where(['relations.fieldId' => $field->id])
+            ->andWhere($layouts !== null ? $this->_layoutCondition($layouts) : [])
+            ->andWhere($this->_liveCondition())
+            ->groupBy(['relations.sourceId', 'relations.sourceSiteId']);
 
-        $counts['counted'] = true;
-        $counts['filled'] = count($rows);
-        $counts['maxRelated'] = $rows ? max(array_map(static fn($row) => (int)$row['related'], $rows)) : 0;
-        $counts['total'] = max($counts['total'], array_sum(array_column($counts['instances'], 'total')));
+        $row = (new Query())
+            ->select(['filled' => 'COUNT(DISTINCT [[counts.sourceId]])', 'maxRelated' => 'MAX([[counts.related]])'])
+            ->from(['counts' => $relations])
+            ->one() ?: [];
 
-        return $counts;
+        return ['counted' => true, 'filled' => (int)($row['filled'] ?? 0), 'maxRelated' => (int)($row['maxRelated'] ?? 0)];
     }
 
-    private function _matrixCounts(Matrix $field, array $counts): array
+    /**
+     * Counts the elements with at least one entry in the Matrix field.
+     *
+     * @param FieldLayout[]|null $layouts Only count elements that use these layouts, or `null` for every stored value.
+     */
+    private function _matrixCounts(Matrix $field, ?array $layouts = null): array
     {
         $filled = (new Query())
             ->from(['entries' => Table::ENTRIES])
+            ->innerJoin(['nested' => Table::ELEMENTS], '[[nested.id]] = [[entries.id]]')
             ->innerJoin(['elements' => Table::ELEMENTS], '[[elements.id]] = [[entries.primaryOwnerId]]')
-            ->where(['entries.fieldId' => $field->id, 'elements.draftId' => null, 'elements.revisionId' => null, 'elements.dateDeleted' => null])
+            ->where(['entries.fieldId' => $field->id, 'nested.draftId' => null, 'nested.revisionId' => null, 'nested.dateDeleted' => null])
+            ->andWhere($layouts !== null ? $this->_layoutCondition($layouts) : [])
+            ->andWhere($this->_liveCondition())
             ->count('DISTINCT [[entries.primaryOwnerId]]');
 
-        $counts['counted'] = true;
-        $counts['filled'] = (int)$filled;
-        $counts['total'] = max($counts['total'], array_sum(array_column($counts['instances'], 'total')));
+        return ['counted' => true, 'filled' => (int)$filled];
+    }
 
-        return $counts;
+    /**
+     * Matches elements that use any of the given layouts.
+     *
+     * @param FieldLayout[] $layouts
+     */
+    private function _layoutCondition(array $layouts): array
+    {
+        $layoutIds = array_values(array_filter(array_map(static fn(FieldLayout $layout) => $layout->id, $layouts)));
+        $contentBlockLayoutUids = array_values(array_filter(array_map(static fn(FieldLayout $layout) => $layout->type === 'craft\elements\ContentBlock' ? $layout->uid : null, $layouts)));
+        $condition = ['elements.fieldLayoutId' => $layoutIds];
+
+        if (!$contentBlockLayoutUids) {
+            return $condition;
+        }
+
+        // A Content Block (Craft 5.8 and later) doesn't store its layout, since its field has only one.
+        $fieldIds = [];
+
+        foreach (Craft::$app->getFields()->getAllFields(false) as $field) {
+            if ($field instanceof ContentBlock && in_array($field->getFieldLayout()->uid, $contentBlockLayoutUids, true)) {
+                $fieldIds[] = $field->id;
+            }
+        }
+
+        return ['or', $condition, ['elements.id' => (new Query())->select(['id'])->from('{{%contentblocks}}')->where(['fieldId' => $fieldIds])]];
+    }
+
+    /**
+     * Matches elements that aren't a draft, a revision or deleted, and don't belong to one. Content nested in a draft
+     * has no draft ID of its own, and a Content Block isn't deleted with the element it's in.
+     */
+    private function _liveCondition(): array
+    {
+        $isLive = static fn(string $alias): array => ["$alias.draftId" => null, "$alias.revisionId" => null, "$alias.dateDeleted" => null];
+        $depth = self::MAX_OWNER_DEPTH;
+
+        // Each level is fine if there's no owner there, or if the owner is live and so is everything above it.
+        $condition = $isLive("owner$depth");
+
+        for ($level = $depth - 1; $level > 0; $level--) {
+            $next = $level + 1;
+            // A block with no owner is left over from an edit, and so is anything in it.
+            $isTopLevel = ['and', ["link$next.ownerId" => null], ['not', ["owner$level.type" => self::NESTED_ONLY_TYPES]]];
+            $condition = ['and', $isLive("owner$level"), ['or', $isTopLevel, ['and', ['not', ["link$next.ownerId" => null]], $condition]]];
+        }
+
+        $liveOwner = (new Query())
+            ->from(['link1' => Table::ELEMENTS_OWNERS])
+            ->innerJoin(['owner1' => Table::ELEMENTS], '[[owner1.id]] = [[link1.ownerId]]')
+            ->where('[[link1.elementId]] = [[elements.id]]')
+            ->andWhere($condition);
+
+        for ($level = 2; $level <= $depth; $level++) {
+            $previous = $level - 1;
+            $liveOwner->leftJoin(["link$level" => Table::ELEMENTS_OWNERS], "[[link$level.elementId]] = [[owner$previous.id]]");
+            $liveOwner->leftJoin(["owner$level" => Table::ELEMENTS], "[[owner$level.id]] = [[link$level.ownerId]]");
+        }
+
+        $anyOwner = (new Query())
+            ->from(['links' => Table::ELEMENTS_OWNERS])
+            ->where('[[links.elementId]] = [[elements.id]]');
+
+        return ['and',
+            $isLive('elements'),
+            ['or',
+                ['exists', $liveOwner],
+                ['and', ['not', ['elements.type' => self::NESTED_ONLY_TYPES]], ['not exists', $anyOwner]],
+            ],
+        ];
     }
 
     /**

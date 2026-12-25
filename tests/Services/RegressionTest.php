@@ -65,6 +65,38 @@ it('combines two tags when one is renamed to match the other', function() {
     }
 });
 
+it('counts a field used twice in a layout by either use', function() {
+    $field = Fixtures::field(Number::class);
+    $entryType = Fixtures::entryType('Used Twice', [$field]);
+    $layout = $entryType->getFieldLayout();
+    $tab = $layout->getTabs()[0];
+    $second = new CustomField($field, ['handle' => 'second' . Fixtures::suffix()]);
+    $tab->setElements([...$tab->getElements(), $second]);
+    $layout->setTabs([$tab]);
+    $saved = Craft::$app->getEntries()->saveEntryType($entryType);
+    Fixtures::entry(Fixtures::section($entryType), [$field->handle => 5]);
+
+    $rate = FieldManager::$plugin->getInsights()->calculateFillRates()['fields'][$field->uid];
+
+    expect($saved)->toBeTrue()
+        ->and([$rate['filled'], $rate['total']])->toBe([1, 1]);
+});
+
+it('leaves out relations on elements that no longer have the field', function() {
+    $target = Fixtures::entry(Fixtures::section(Fixtures::entryType('Target', [Fixtures::plainText()])));
+    $field = Fixtures::field(EntriesField::class);
+    $entryType = Fixtures::entryType('Had Relation', [$field]);
+    Fixtures::entry(Fixtures::section($entryType), [$field->handle => [$target->id]]);
+
+    $entryType->setFieldLayout(Fixtures::layout([Fixtures::plainText()]));
+    Craft::$app->getEntries()->saveEntryType($entryType);
+    Fixtures::entry(Fixtures::section(Fixtures::entryType('Has Relation', [$field])));
+
+    $rate = FieldManager::$plugin->getInsights()->calculateFillRates()['fields'][$field->uid];
+
+    expect([$rate['filled'], $rate['total']])->toBe([0, 1]);
+});
+
 it('finds the fields that a failed import already created when it’s tried again', function() {
     $text = Fixtures::plainText();
     $matrix = Fixtures::field(\craft\fields\Matrix::class, ['entryTypes' => [Fixtures::entryType('Retried', [$text])]]);
@@ -104,6 +136,33 @@ it('asks for another review when a suggested handle has been taken since', funct
     Fixtures::plainText(['handle' => $plan->items[0]->suggestedHandle]);
 
     expect($import->applyPlan($plan, [])->error)->not->toBeNull();
+});
+
+it('leaves out content in a Neo block left over from an edit', function() {
+    $text = Fixtures::plainText();
+    $matrix = Fixtures::field(\craft\fields\Matrix::class, ['entryTypes' => [$inner = Fixtures::entryType('In Neo', [$text])]]);
+    $layout = Fixtures::layout([$matrix], \benf\neo\elements\Block::class);
+    Craft::$app->getFields()->saveLayout($layout);
+    $neo = Fixtures::field(\benf\neo\Field::class, ['blockTypes' => ['new1' => [
+        'name' => 'Holder', 'handle' => 'holder', 'sortOrder' => 1, 'minBlocks' => 0, 'maxBlocks' => 0,
+        'fieldLayoutId' => $layout->id, 'childBlocks' => null, 'topLevel' => true,
+    ]]]);
+    // As in a new request, as Neo keeps the block types it saved in memory without their IDs.
+    \benf\neo\helpers\Memoize::$blockTypesByFieldId = [];
+    Craft::$app->getFields()->refreshFields();
+    $neo = Craft::$app->getFields()->getFieldById($neo->id);
+    $section = Fixtures::section(Fixtures::entryType('Neo Owner', [$neo]));
+    $entry = Fixtures::entry($section, [$neo->handle => ['new1' => ['type' => 'holder', 'level' => 1, 'enabled' => true, 'fields' => [
+        $matrix->handle => ['new1' => ['type' => $inner->handle, 'enabled' => true, 'fields' => [$text->handle => 'Inside']]],
+    ]]]]);
+    $count = static fn() => FieldManager::$plugin->getInsights()->calculateFillRates()['fields'][$text->uid]['total'];
+    $before = $count();
+
+    // Neo leaves the draft's copy of an edited block without an owner.
+    Craft::$app->getDb()->createCommand()->delete(\craft\db\Table::ELEMENTS_OWNERS, ['ownerId' => $entry->id])->execute();
+
+    expect($before)->toBe(1)
+        ->and($count())->toBe(0);
 });
 
 it('copies a field’s tip and warning into the clone editor', function() {

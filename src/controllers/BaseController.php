@@ -807,22 +807,29 @@ class BaseController extends BaseCpController
      */
     private function _fieldUses(array $fieldUsages, ?array $rate): array
     {
-        $instances = [];
-
-        foreach ($rate['instances'] ?? [] as $instance) {
-            if (isset($instance['layoutId'])) {
-                $instances[$instance['layoutId']] = $instance;
-            }
-        }
-
-        return array_map(static function(array $usage) use ($instances) {
-            $instance = $usage['layoutId'] ? ($instances[$usage['layoutId']] ?? null) : null;
+        return array_map(function(array $usage) use ($rate) {
+            $instance = $usage['layoutId'] ? $this->_fillInstance($rate, $usage['layoutId'], $usage['elementUid'] ?? null) : null;
 
             return $usage + [
                 'filled' => $instance['filled'] ?? null,
                 'total' => $instance['total'] ?? null,
             ];
         }, $fieldUsages);
+    }
+
+    /**
+     * Finds the fill rate for one use of a field, which can be in the same layout more than once.
+     */
+    private function _fillInstance(?array $rate, int $layoutId, ?string $elementUid): ?array
+    {
+        foreach ($rate['instances'] ?? [] as $instance) {
+            // Fill rates counted before 4.2.1 don't say which use they're for.
+            if (($instance['layoutId'] ?? null) === $layoutId && (!isset($instance['elementUid']) || $instance['elementUid'] === $elementUid)) {
+                return $instance;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -906,15 +913,7 @@ class BaseController extends BaseCpController
                     }
 
                     $uid = $fieldsService->getFieldById($item['fieldId'])?->uid;
-                    $fill = null;
-
-                    foreach ($fillRates['fields'][$uid]['instances'] ?? [] as $instance) {
-                        if (($instance['layoutId'] ?? null) === $layout['id']) {
-                            $fill = $instance;
-
-                            break;
-                        }
-                    }
+                    $fill = $this->_fillInstance($fillRates['fields'][$uid] ?? null, $layout['id'], $item['elementUid']);
 
                     $filled = $fill['filled'] ?? null;
                     $total = $fill['total'] ?? null;

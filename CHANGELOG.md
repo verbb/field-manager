@@ -11,6 +11,7 @@
 - Fixed updating Neo fields from an import file.
 - Fixed an error on the Fields, Health and Import pages on Craft 5.5 and earlier.
 - Fixed an error when cloning or importing Matrix fields on Craft 5.5 and earlier.
+- Fixed Matrix fields not exporting or cloning on Craft 5.6.0 to 5.6.6.
 - Fixed an error when importing a Neo field with the `field-manager/import` command, when one of its block types has no fields.
 - Fixed cloned, imported and updated Matrix fields losing the names, handles and descriptions they give their entry types.
 - Fixed cloned entry types losing their card fields, thumbnail and generated fields.

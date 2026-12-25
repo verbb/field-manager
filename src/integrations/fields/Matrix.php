@@ -382,7 +382,8 @@ class Matrix extends FieldHandler
      */
     private function _sharedEntryType(EntryType $entryType): EntryType
     {
-        return property_exists($entryType, 'original') && $entryType->original ? $entryType->original : $entryType;
+        // Before Craft 5.6.7 this can't be read until it's been set.
+        return $entryType->original ?? $entryType;
     }
 
     /**

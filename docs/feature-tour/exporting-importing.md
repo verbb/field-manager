@@ -37,6 +37,8 @@ Updating a field replaces its settings on this site and keeps its content. A Mat
 
 A CKEditor field's entry types, an Entries field's sections and an Assets field's volumes aren't part of the export. If the file uses any that this site doesn't have, the review says so. An update then keeps the ones the field uses here, and adds any others from the file that this site has. For a new field, choose them in its settings after importing.
 
+A Hyper field that uses one of Hyper's shared sets of link types works in the same way, except that a new field gets this site's default set. A Hyper field with its own link types brings them with it, but not the custom fields in their layouts, unless this site already has them.
+
 Each Matrix and Neo field also lists the fields in its entry types or block types. A field that's neither on this site nor in the file is marked, because Craft leaves it out of the imported layout. If you create or update a field whose layouts use another field from the file that you're not importing, and this site doesn't have it, Field Manager warns you before you import. It also tells you which layouts were affected when the import finishes.
 
 Some settings run as code on the site they're imported into: a CKEditor field's config JavaScript, CSS and config files, Twig in an entry type's title or label format or an Assets field's upload path, and Template elements in a layout. Field Manager shows that code under each field that has it. Read it, and only import code from a site or person you trust. Fields with code are only created or updated once you tick **I’ve checked the code in this import and trust where it came from**.

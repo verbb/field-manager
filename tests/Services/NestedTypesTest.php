@@ -445,3 +445,52 @@ it('keeps an Assets field’s whole location when the file’s volume isn’t he
         ->and($update($restricted, $restricted))->toMatchArray($restricted)
         ->and($update($restricted, ['restrictLocation' => false, 'sources' => [$here]]))->toMatchArray($restricted);
 });
+
+it('keeps a Hyper field’s link types when the file’s set isn’t here, and gives a new field the default set', function() {
+    $field = Fixtures::field(\verbb\hyper\fields\HyperField::class);
+    $count = count($field->getLinkTypes());
+    $export = fromAnotherProject(exportOf($field));
+    $export[0]['settings']['newWindow'] = false;
+    $item = FieldManager::$plugin->getImport()->createPlan($export)->items[0];
+    applyTo($export, ImportPlanItem::ACTION_UPDATE);
+    $updated = Craft::$app->getFields()->getFieldById($field->id);
+    $export[0]['handle'] .= 'New';
+    $result = applyTo($export, ImportPlanItem::ACTION_CREATE);
+    $created = Craft::$app->getFields()->getFieldByHandle($export[0]['handle']);
+
+    expect($count)->toBeGreaterThan(0)
+        ->and($item->changes)->toBe(['newWindow'])
+        ->and($item->warnings)->toHaveCount(2)
+        ->and($updated->getLinkTypes())->toHaveCount($count)
+        ->and($updated->newWindow)->toBeFalse()
+        ->and($created->getLinkTypes())->toHaveCount($count)
+        ->and($result->warnings)->toHaveCount(1);
+});
+
+it('keeps a Hyper field’s own link types, and says which of their fields are left out', function() {
+    $text = Fixtures::plainText();
+    $shared = Fixtures::field(\verbb\hyper\fields\HyperField::class);
+    $linkType = $shared->getLinkTypes()[0]->getSettingsConfigForDb();
+    $linkType['enabled'] = true;
+    $linkType['layoutUid'] = StringHelper::UUID();
+    $linkType['layoutConfig']['tabs'][0]['elements'][] = ['type' => \craft\fieldlayoutelements\CustomField::class, 'fieldUid' => $text->uid, 'uid' => StringHelper::UUID()];
+    $own = Fixtures::field(\verbb\hyper\fields\HyperField::class, ['linkTypeConfig' => 'custom', 'linkTypes' => [$linkType]]);
+
+    // The file's set isn't here, so the field keeps its own types.
+    $export = fromAnotherProject(exportOf($shared));
+    $export[0]['handle'] = $own->handle;
+    applyTo($export, ImportPlanItem::ACTION_UPDATE);
+    $updated = Craft::$app->getFields()->getFieldById($own->id);
+
+    $export = fromAnotherProject(exportOf($updated));
+    $export[0]['handle'] .= 'New';
+    $item = FieldManager::$plugin->getImport()->createPlan($export)->items[0];
+    $here = FieldManager::$plugin->getImport()->createPlan(exportOf($updated))->items[0];
+
+    expect($updated->getLinkTypes())->toHaveCount(1)
+        ->and($updated->getLinkTypes()[0]->layoutUid)->toBe($linkType['layoutUid'])
+        ->and($updated->defaultLinkType)->toBe($own->defaultLinkType)
+        ->and($item->warnings)->toHaveCount(1)
+        ->and($item->warnings[0])->toStartWith('1 field ')
+        ->and($here->warnings)->toBe([]);
+});

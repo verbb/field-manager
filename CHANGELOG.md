@@ -13,6 +13,8 @@
 - Fixed updating CKEditor, Entries and Assets fields from another project’s export removing the entry types, sections and volumes they use.
 - Fixed the import not saying when a CKEditor, Entries or Assets field uses entry types, sections or volumes that aren’t on the site.
 - Fixed the import review not showing when a CKEditor field’s entry types differ.
+- Fixed Hyper fields from another project’s export being imported or updated without any link types.
+- Fixed the import not saying when fields in a Hyper field’s link types are left out.
 - Fixed importing a Neo field with block type groups changing the groups of another Neo field.
 - Fixed updating Neo fields from an import file.
 - Fixed an error on the Fields, Health and Import pages on Craft 5.5 and earlier.

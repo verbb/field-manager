@@ -904,7 +904,7 @@ class BaseController extends BaseCpController
         $fieldsService = Craft::$app->getFields();
         $sources = [];
 
-        foreach (FieldManager::$plugin->getUsage()->getLayouts() as $layout) {
+        foreach (FieldManager::$plugin->getUsage()->getLayouts(false) as $layout) {
             $instances = [];
 
             foreach ($layout['tabs'] as $tab) {
@@ -942,7 +942,6 @@ class BaseController extends BaseCpController
                 'group' => $layout['group'],
                 'url' => $layout['url'],
                 'usedIn' => $layout['usedIn'],
-                'elementCount' => $layout['elementCount'],
                 'orphaned' => $layout['orphaned'],
                 'fields' => $instances,
             ];

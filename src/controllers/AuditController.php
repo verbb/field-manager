@@ -19,7 +19,7 @@ class AuditController extends BaseCpController
 
     public function actionIndex(?int $layout = null, ?int $field = null): Response
     {
-        $layoutIds = array_column(FieldManager::$plugin->getUsage()->getLayouts(), 'tabs', 'id');
+        $layoutIds = array_column(FieldManager::$plugin->getUsage()->getLayouts(false), 'tabs', 'id');
         $selected = $layout && isset($layoutIds[$layout]) ? $layout : null;
 
         // Without a layout, open the first layout that uses the field asked for.

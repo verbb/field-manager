@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Improved the Fields page’s loading time on sites with a lot of content.
+
 ### Fixed
 - Fixed adding a tag, or turning a health check on or off, resetting the plugin’s other settings.
 - Fixed Content Block fields being imported without their sub-fields, and updates emptying them.

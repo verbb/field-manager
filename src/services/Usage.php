@@ -283,14 +283,14 @@ class Usage extends Component
      * where each tab is `['name', 'fields']` and each field is `['native' => bool, 'label', 'fieldId', 'name', 'handle',
      * 'renamed', 'required', 'type', 'icon', 'missing']`. Layouts are sorted by group, then label.
      */
-    public function getLayouts(): array
+    public function getLayouts(bool $countElements = true): array
     {
         $owners = $this->getLayoutOwners();
         $usedIn = $this->_getEntryTypeUses();
         $layouts = [];
 
-        // One grouped query for every layout's element count, leaving out drafts, revisions and deleted elements.
-        $elementCounts = (new Query())
+        // One grouped query for every layout's element count, leaving out drafts, revisions and deleted elements. It's slow on a site with a lot of content.
+        $elementCounts = !$countElements ? [] : (new Query())
             ->select(['fieldLayoutId', 'count' => 'COUNT(*)'])
             ->from(Table::ELEMENTS)
             ->where(['draftId' => null, 'revisionId' => null, 'dateDeleted' => null])

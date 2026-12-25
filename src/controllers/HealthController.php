@@ -4,6 +4,7 @@ namespace verbb\fieldmanager\controllers;
 use verbb\fieldmanager\FieldManager;
 use verbb\fieldmanager\queue\jobs\CalculateFillRates;
 use verbb\fieldmanager\services\Insights;
+use verbb\fieldmanager\services\Usage;
 
 use Craft;
 use craft\fields\Matrix;
@@ -193,7 +194,7 @@ class HealthController extends BaseCpController
                 'isMatrix' => $field instanceof Matrix,
                 'isNeo' => $field::class === 'benf\neo\Field',
                 'missing' => $isMissing,
-                'usedBy' => count($usages[$field->uid] ?? []),
+                'usedBy' => Usage::countLayouts($usages[$field->uid] ?? []),
                 'tags' => FieldManager::$plugin->getTags()->getFieldTags($field->uid),
             ];
 

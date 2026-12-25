@@ -609,7 +609,7 @@ class Insights extends Component
                 'name' => $field->name,
                 'handle' => $field->handle,
                 'type' => $field::displayName(),
-                'usedBy' => count($usages[$field->uid] ?? []),
+                'usedBy' => Usage::countLayouts($usages[$field->uid] ?? []),
                 'url' => UrlHelper::cpUrl('settings/fields/edit/' . $field->id),
             ], $members),
             'identicalSettings' => $identical,

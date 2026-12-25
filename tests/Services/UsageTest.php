@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use craft\fieldlayoutelements\CustomField;
+use craft\models\EntryType;
 use Tests\Support\Fixtures;
 use verbb\fieldmanager\FieldManager;
+use verbb\fieldmanager\services\Usage;
 
 /*
  * Characterises the "Unused" badge and the Audit page before both move to Craft's usage data.
@@ -18,6 +21,25 @@ it('marks a field with no layout as unused and a field in a layout as used', fun
 
     expect($uids)->toContain($unused->uid)
         ->and($uids)->not->toContain($used->uid);
+});
+
+it('counts a layout once when a field is in it more than once', function() {
+    $field = Fixtures::plainText();
+    $layout = Fixtures::layout([$field]);
+    $second = new CustomField($field, ['handle' => 'second' . Fixtures::suffix()]);
+    $tab = $layout->getTabs()[0];
+    $tab->setElements([...$tab->getElements(), $second]);
+    $layout->setTabs([$tab]);
+    $repeated = new EntryType(['name' => 'Repeated', 'handle' => 'repeated' . Fixtures::suffix()]);
+    $repeated->setFieldLayout($layout);
+    $saved = Craft::$app->getEntries()->saveEntryType($repeated);
+    Fixtures::entryType('Single', [$field]);
+    $usages = FieldManager::$plugin->getUsage()->getFieldUsages()[$field->uid];
+
+    expect($saved)->toBeTrue()
+        ->and($usages)->toHaveCount(3)
+        ->and(Usage::countLayouts($usages))->toBe(2)
+        ->and(Usage::countLayouts([...$usages, ['owner' => 'From a plugin', 'layoutId' => null], ['owner' => 'Another', 'layoutId' => null]]))->toBe(4);
 });
 
 it('counts fields nested in Matrix entry types as used', function() {

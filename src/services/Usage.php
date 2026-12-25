@@ -91,6 +91,17 @@ class Usage extends Component
     }
 
     /**
+     * Counts the layouts in one field's usages. A field can be in the same layout more than once.
+     */
+    public static function countLayouts(array $usages): int
+    {
+        $layoutIds = array_filter(array_column($usages, 'layoutId'));
+
+        // Usages from other plugins might not have a layout, so each of those counts.
+        return count(array_unique($layoutIds)) + count($usages) - count($layoutIds);
+    }
+
+    /**
      * Returns where each field is used, keyed by field UID. Each usage is
      * `['owner' => string, 'group' => string, 'url' => ?string, 'layoutId' => ?int, 'label' => ?string, 'handle' => ?string, 'nestedIn' => string[], 'tab' => ?string, 'required' => bool]`.
      */

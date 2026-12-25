@@ -6,6 +6,7 @@ use verbb\fieldmanager\models\ImportPlan;
 use verbb\fieldmanager\models\Settings;
 use verbb\fieldmanager\services\Cloning;
 use verbb\fieldmanager\services\Insights;
+use verbb\fieldmanager\services\Usage;
 
 use Craft;
 use craft\base\Field;
@@ -771,7 +772,7 @@ class BaseController extends BaseCpController
                 'typeClass' => $isMissing ? $field->expectedType : $field::class,
                 'icon' => Cp::iconSvg($field::icon()),
                 'missing' => $isMissing,
-                'usedBy' => count($fieldUsages),
+                'usedBy' => Usage::countLayouts($fieldUsages),
                 'owners' => $owners,
                 'renamedInstances' => count($renamed),
                 'nested' => $nestedCounts[$field->id] ?? null,

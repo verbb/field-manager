@@ -36,6 +36,7 @@
 - Fixed tagged fields sorting in the wrong place by name.
 - Fixed links to a deleted or renamed tag opening an empty Fields page.
 - Fixed fields with a hidden label being listed as “__blank__”.
+- Fixed fields used more than once in a layout being counted as in several layouts.
 - Fixed “Save as a new field” adding “Copy” to a name that was changed.
 - Fixed “Replace in layouts” breaking conditions that check the replaced field.
 - Fixed “Replace in layouts” saying that content stays with the replaced field.

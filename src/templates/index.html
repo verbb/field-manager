@@ -226,13 +226,13 @@
                         <pk-popover class="field-manager-usage-popover" placement="bottom-start" flush label="{{ 'Where {field} is used' | t('field-manager', { field: row.name }) }}">
                             <button slot="trigger" type="button" class="field-manager-used-in">
                                 <span class="field-manager-used-in-first">{{ row.owners | first }}</span>
-                                {% if row.uses | length > 1 %}<span class="field-manager-used-in-more">{{ '+{count}' | t('field-manager', { count: row.uses | length - 1 }) }}</span>{% endif %}
+                                {% if row.usedBy > 1 %}<span class="field-manager-used-in-more">{{ '+{count}' | t('field-manager', { count: row.usedBy - 1 }) }}</span>{% endif %}
                             </button>
 
                             <div class="field-manager-usage">
                                 <div class="field-manager-usage-head">
                                     <strong>{{ row.name }}</strong>
-                                    <span class="field-manager-muted">{{ 'used in {count, plural, =1{# layout} other{# layouts}}' | t('field-manager', { count: row.uses | length }) }}</span>
+                                    <span class="field-manager-muted">{{ 'used in {count, plural, =1{# layout} other{# layouts}}' | t('field-manager', { count: row.usedBy }) }}</span>
                                 </div>
                                 <ul class="field-manager-usage-list">
                                     {% for use in row.uses %}

@@ -266,8 +266,15 @@ class Import extends Component
     {
         $result = new ImportResult();
 
+        $data = [];
+
+        // Each field keeps its key from the file, which the hash includes, even if the plan moved it.
+        foreach ($plan->items as $item) {
+            $data[$item->key] = $item->data;
+        }
+
         // The plan was worked out against the fields as they were; if any it relies on changed since, stop.
-        if ($plan->hash !== $this->_planHash($this->createPlan(array_map(static fn(ImportPlanItem $item) => $item->data, $plan->items), $plan->created)->items)) {
+        if ($plan->hash !== $this->_planHash($this->createPlan($data, $plan->created)->items)) {
             $result->error = Craft::t('field-manager', 'Fields on this site changed after the import was prepared. Review the import again.');
 
             return $result;
@@ -804,7 +811,7 @@ class Import extends Component
             $byHandle = $item->handle !== '' ? $fieldsService->getFieldByHandle($item->handle) : null;
             $existing = $item->existingFieldId ? $fieldsService->getFieldById($item->existingFieldId) : null;
 
-            $state[] = [
+            $state[$item->key] = [
                 $item->key,
                 $item->handle,
                 $item->suggestedHandle,
@@ -814,6 +821,9 @@ class Import extends Component
                 $existing ? $projectConfig->get('fields.' . $existing->uid) : null,
             ];
         }
+
+        // Fields that use each other can come out in a different order each time.
+        ksort($state);
 
         return sha1(Json::encode($state));
     }

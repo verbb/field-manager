@@ -65,6 +65,20 @@ it('combines two tags when one is renamed to match the other', function() {
     }
 });
 
+it('imports a Matrix field listed before the fields it uses', function() {
+    $matrix = Fixtures::matrix();
+    $nested = $matrix->getEntryTypes()[0]->getFieldLayout()->getCustomFields();
+    $export = FieldManager::$plugin->getExport()->export([$matrix->id, ...array_column($nested, 'id')], false);
+    usort($export, static fn(array $a, array $b) => ($b['type'] === $matrix::class) <=> ($a['type'] === $matrix::class));
+
+    $import = FieldManager::$plugin->getImport();
+    $plan = $import->createPlan($import->getData(json_encode($export)));
+    $result = $import->applyPlan($plan, []);
+
+    expect($export[0]['type'])->toBe($matrix::class)
+        ->and($result->error)->toBeNull();
+});
+
 it('counts a field used twice in a layout by either use', function() {
     $field = Fixtures::field(Number::class);
     $entryType = Fixtures::entryType('Used Twice', [$field]);
@@ -125,6 +139,20 @@ it('finds the fields that a failed import already created when it’s tried agai
         ->and($retry->items[1]->actions)->not->toContain(ImportPlanItem::ACTION_SKIP)
         ->and($second->applied[$matrixItem->key]['action'])->toBe(ImportPlanItem::ACTION_MAP)
         ->and(implode(' ', $second->warnings))->toContain($second->applied[$textItem->key]['name']);
+});
+
+it('imports two Matrix fields that use each other', function() {
+    $first = Fixtures::field(\craft\fields\Matrix::class, ['entryTypes' => [Fixtures::entryType('First Block', [Fixtures::plainText()])]]);
+    $second = Fixtures::field(\craft\fields\Matrix::class, ['entryTypes' => [Fixtures::entryType('Second Block', [$first])]]);
+    $entryType = Craft::$app->getEntries()->getEntryTypeById($first->getEntryTypes()[0]->id);
+    $entryType->setFieldLayout(Fixtures::layout([$second]));
+    Craft::$app->getEntries()->saveEntryType($entryType);
+    Craft::$app->getFields()->refreshFields();
+    $import = FieldManager::$plugin->getImport();
+    $export = json_decode(json_encode(FieldManager::$plugin->getExport()->export([$first->id, $second->id])), true);
+
+    expect($import->applyPlan($import->createPlan($export), [])->error)->toBeNull()
+        ->and($import->applyPlan($import->createPlan(array_reverse($export)), [])->error)->toBeNull();
 });
 
 it('asks for another review when a suggested handle has been taken since', function() {

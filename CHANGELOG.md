@@ -8,6 +8,7 @@
 - Fixed an error when cloning or importing Matrix fields on Craft 5.5 and earlier.
 - Fixed an error when importing a Neo field with the `field-manager/import` command, when one of its block types has no fields.
 - Fixed imports and clones losing a field’s tip and warning.
+- Fixed an error when importing a file that lists a Matrix or Neo field before the fields it uses.
 - Fixed retrying a partly failed import creating the successful fields again.
 - Fixed an error when importing hundreds of fields at once from the Import page.
 - Fixed the import review not warning about nested fields that can’t be imported.

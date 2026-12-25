@@ -100,7 +100,7 @@ return [
   'Element Groups' => 'Element Groups',
   'Entry Type' => 'Entry Type',
   'Entry Types' => 'Entry Types',
-  'Entry types no section or Matrix field uses.' => 'Entry types no section or Matrix field uses.',
+  'Entry types no section or field uses.' => 'Entry types no section or field uses.',
   'Entry types' => 'Entry types',
   'Every check is turned off.' => 'Every check is turned off.',
   'Every entry type that uses “{name}” will use the field you choose instead, keeping the same label and handle. Content isn’t copied, so existing values stay with “{name}”. To keep the content, merge the fields from the Health page instead.' => 'Every entry type that uses “{name}” will use the field you choose instead, keeping the same label and handle. Content isn’t copied, so existing values stay with “{name}”. To keep the content, merge the fields from the Health page instead.',

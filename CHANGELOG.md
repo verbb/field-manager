@@ -10,6 +10,7 @@
 - Fixed an error when importing hundreds of fields at once from the Import page.
 - Fixed the `field-manager/export` command’s `--all` option.
 - Fixed layouts not showing in the Fields page’s sidebar on Craft 5.8.0 and earlier.
+- Fixed entry types used by CKEditor fields being listed as unused.
 
 ## 4.2.0 - 2026-12-24
 

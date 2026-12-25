@@ -5,6 +5,7 @@ use verbb\fieldmanager\FieldManager;
 use verbb\fieldmanager\models\Settings;
 
 use Craft;
+use craft\base\ElementContainerFieldInterface;
 use craft\base\FieldInterface;
 use craft\base\MergeableFieldInterface;
 use craft\db\Query;
@@ -14,6 +15,7 @@ use craft\fields\Matrix;
 use craft\fields\MissingField;
 use craft\helpers\Json;
 use craft\helpers\UrlHelper;
+use craft\models\EntryType;
 use craft\models\FieldLayout;
 
 use yii\base\Component;
@@ -74,7 +76,7 @@ class Insights extends Component
             ],
             self::CHECK_UNUSED_ENTRY_TYPES => [
                 'label' => Craft::t('field-manager', 'Unused entry types'),
-                'description' => Craft::t('field-manager', 'Entry types no section or Matrix field uses.'),
+                'description' => Craft::t('field-manager', 'Entry types no section or field uses.'),
             ],
             self::CHECK_NO_INSTRUCTIONS => [
                 'label' => Craft::t('field-manager', 'Fields without instructions'),
@@ -548,11 +550,16 @@ class Insights extends Component
         }
 
         foreach (Craft::$app->getFields()->getAllFields(false) as $field) {
-            if ($field instanceof Matrix) {
-                foreach ($field->getEntryTypes() as $entryType) {
-                    $used[$entryType->id] = true;
+            // Matrix, CKEditor and other fields that hold entries.
+            if ($field instanceof ElementContainerFieldInterface) {
+                foreach ($field->getFieldLayoutProviders() as $provider) {
+                    if ($provider instanceof EntryType) {
+                        $used[$provider->id] = true;
+                    }
                 }
-            } elseif (method_exists($field, 'getBlockTypes')) {
+            }
+
+            if (method_exists($field, 'getBlockTypes')) {
                 foreach ($field->getBlockTypes() as $blockType) {
                     if (!empty($blockType->entryTypeId)) {
                         $used[$blockType->entryTypeId] = true;

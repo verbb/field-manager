@@ -33,7 +33,7 @@ Craft's merge asks which field to keep, moves every layout to it, copies the oth
 | Duplicate fields | As above. |
 | Missing field types | Fields whose type comes from a plugin that isn't installed. |
 | Relation fields without a limit | Relation fields with no maximum, where no element relates to more than one item. Needs fill rates. |
-| Unused entry types | Entry types no section or Matrix field uses. |
+| Unused entry types | Entry types no section or field uses. |
 | Fields without instructions | Fields in a layout with no instructions for authors. |
 | Handles not in camelCase | Handles with underscores or a leading capital, where most of the site uses camelCase. |
 

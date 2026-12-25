@@ -136,15 +136,19 @@ class Tags extends Component
         foreach ($rows as $row) {
             $name = $this->_cleanNames([(string)($row['name'] ?? '')])[0] ?? null;
 
-            if ($name === null || in_array($name, array_column($definitions, 'name'), true)) {
+            if ($name === null) {
                 continue;
             }
 
-            $definitions[] = ['name' => $name, 'color' => Color::tryFrom((string)($row['color'] ?? ''))?->value];
             $original = trim((string)($row['original'] ?? ''));
 
+            // Renaming a tag to one that's already listed combines them, so the fields of both keep the tag.
             if ($original !== '') {
                 $renames[$original] = $name;
+            }
+
+            if (!in_array($name, array_column($definitions, 'name'), true)) {
+                $definitions[] = ['name' => $name, 'color' => Color::tryFrom((string)($row['color'] ?? ''))?->value];
             }
         }
 

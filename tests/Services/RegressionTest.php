@@ -46,6 +46,25 @@ it('keeps the other settings when a tag is added', function() {
     }
 });
 
+it('combines two tags when one is renamed to match the other', function() {
+    $tags = FieldManager::$plugin->getTags();
+    $first = Fixtures::plainText();
+    $second = Fixtures::plainText();
+
+    try {
+        $tags->saveFieldTags([$first->uid], ['Seo'], []);
+        $tags->saveFieldTags([$second->uid], ['SEO'], []);
+
+        $settings = $tags->prepareTagSettings([['name' => 'SEO', 'original' => 'Seo'], ['name' => 'SEO', 'original' => 'SEO']]);
+
+        expect(array_column($settings['tags'], 'name'))->toBe(['SEO'])
+            ->and($settings['fieldTags'][$first->uid])->toBe(['SEO'])
+            ->and($settings['fieldTags'][$second->uid])->toBe(['SEO']);
+    } finally {
+        clearTags();
+    }
+});
+
 it('asks for another review when a suggested handle has been taken since', function() {
     $field = Fixtures::plainText();
     $export = json_decode(json_encode(FieldManager::$plugin->getExport()->export([$field->id])), true);

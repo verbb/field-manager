@@ -117,7 +117,19 @@ class Usage extends Component
         if ($this->hasEventHandlers(self::EVENT_DEFINE_FIELD_USAGES)) {
             $event = new DefineFieldUsagesEvent(['usages' => $usages]);
             $this->trigger(self::EVENT_DEFINE_FIELD_USAGES, $event);
-            $usages = $event->usages;
+
+            // Plugins only have to give an owner and a group.
+            $usages = array_map(static fn(array $fieldUsages) => array_map(static fn(array $usage) => $usage + [
+                'owner' => '',
+                'group' => '',
+                'url' => null,
+                'layoutId' => null,
+                'label' => null,
+                'handle' => null,
+                'nestedIn' => [],
+                'tab' => null,
+                'required' => false,
+            ], $fieldUsages), $event->usages);
         }
 
         return $usages;

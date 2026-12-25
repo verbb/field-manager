@@ -15,6 +15,7 @@
 - Fixed the import review suggesting choices it doesn’t offer when a handle belongs to another type of field.
 - Fixed the alert for fields that couldn’t be imported not showing as an error.
 - Fixed the `field-manager/export` command’s `--all` option.
+- Fixed an error on the Fields page when a `defineFieldUsages` event adds a usage without a layout.
 - Fixed the Fields page showing no fields after deleting the last field of the type it was filtered by.
 - Fixed layouts not showing in the Fields page’s sidebar on Craft 5.8.0 and earlier.
 - Fixed column choices on the Fields page resetting after a change.

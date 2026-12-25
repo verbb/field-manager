@@ -18,6 +18,11 @@ class ImportPlan extends Model
      */
     public string $hash = '';
 
+    /**
+     * Item key => UID of the field an earlier try at this import created for it.
+     */
+    public array $created = [];
+
 
     // Public Methods
     // =========================================================================

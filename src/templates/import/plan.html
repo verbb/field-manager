@@ -120,6 +120,7 @@
                                         data-dependencies="{{ item.dependencies | json_encode }}"
                                         data-name="{{ item.name }}"
                                         data-unavailable="{{ item.status == 'blocked' and not item.existingFieldId ? '1' : '0' }}"
+                                        {% if item.matchedBy == 'created' %}data-created{% endif %}
                                     >
                                         <td class="field-manager-plan-lead">
                                             {% if item.diff %}
@@ -181,11 +182,15 @@
                                                     {% set options = options | merge([{ label: actionLabels[action], value: action }]) %}
                                                 {% endfor %}
 
+                                                {# Going back to this page, the browser would put back the choice to create a field that's been created since. #}
                                                 {{ forms.select({
                                                     name: 'action',
                                                     options: options,
                                                     value: item.getDefaultAction(),
-                                                    inputAttributes: { aria: { label: 'What to do with “{name}”' | t('field-manager', { name: item.name }) } },
+                                                    inputAttributes: {
+                                                        aria: { label: 'What to do with “{name}”' | t('field-manager', { name: item.name }) },
+                                                        autocomplete: item.matchedBy == 'created' ? 'off' : null,
+                                                    },
                                                 }) }}
                                             {% endif %}
                                         </td>

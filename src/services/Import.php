@@ -150,7 +150,7 @@ class Import extends Component
     /**
      * Compares exported fields with this install and works out what importing each one would do.
      */
-    public function createPlan(array $data): ImportPlan
+    public function createPlan(array $data, array $created = []): ImportPlan
     {
         $fieldsService = Craft::$app->getFields();
         $handlers = FieldManager::$plugin->getFieldHandlers();
@@ -203,14 +203,16 @@ class Import extends Component
 
             $item->dependencies = array_values(array_filter($handler->getDependencyUids($settings), static fn(string $uid) => isset($sourceUids[$uid])));
 
-            $byUid = $item->sourceUid ? $fieldsService->getFieldByUid($item->sourceUid) : null;
+            // A field that an earlier try at this import created is the same field, though its UID is new.
+            $byCreated = isset($created[$key]) ? $fieldsService->getFieldByUid($created[$key]) : null;
+            $byUid = $byCreated ?? ($item->sourceUid ? $fieldsService->getFieldByUid($item->sourceUid) : null);
             $byHandle = $item->handle !== '' ? $fieldsService->getFieldByHandle($item->handle) : null;
 
             if ($byUid && $byUid::class === $type) {
                 // The same field, exported from this install or a copy of it.
                 $item->existingFieldId = $byUid->id;
                 $item->existingFieldName = $byUid->name;
-                $item->matchedBy = 'uid';
+                $item->matchedBy = $byCreated ? 'created' : 'uid';
                 $item->diff = $this->_compareWithField($fieldInfo, $settings, $byUid);
                 $item->changes = array_column($item->diff, 'setting');
                 $item->status = $item->changes ? ImportPlanItem::STATUS_CHANGED : ImportPlanItem::STATUS_UNCHANGED;
@@ -219,6 +221,11 @@ class Import extends Component
                 $item->actions = $item->changes
                     ? [ImportPlanItem::ACTION_MAP, ImportPlanItem::ACTION_UPDATE, ImportPlanItem::ACTION_CREATE, ImportPlanItem::ACTION_SKIP]
                     : [ImportPlanItem::ACTION_MAP, ImportPlanItem::ACTION_CREATE, ImportPlanItem::ACTION_SKIP];
+
+                // Other fields in the file still need the one here, so keeping it is the only way to leave it alone.
+                if ($byCreated) {
+                    $item->actions = array_values(array_diff($item->actions, [ImportPlanItem::ACTION_SKIP]));
+                }
             } elseif ($byHandle) {
                 // A different field already uses this handle.
                 $item->existingFieldId = $byHandle->id;
@@ -244,7 +251,7 @@ class Import extends Component
 
         $items = $this->_orderByDependencies($items);
 
-        return new ImportPlan(['items' => $items, 'hash' => $this->_planHash($items)]);
+        return new ImportPlan(['items' => $items, 'hash' => $this->_planHash($items), 'created' => $created]);
     }
 
     /**
@@ -260,7 +267,7 @@ class Import extends Component
         $result = new ImportResult();
 
         // The plan was worked out against the fields as they were; if any it relies on changed since, stop.
-        if ($plan->hash !== $this->_planHash($this->createPlan(array_map(static fn(ImportPlanItem $item) => $item->data, $plan->items))->items)) {
+        if ($plan->hash !== $this->_planHash($this->createPlan(array_map(static fn(ImportPlanItem $item) => $item->data, $plan->items), $plan->created)->items)) {
             $result->error = Craft::t('field-manager', 'Fields on this site changed after the import was prepared. Review the import again.');
 
             return $result;
@@ -297,6 +304,21 @@ class Import extends Component
             if ($action === ImportPlanItem::ACTION_MAP) {
                 if ($existing && $item->sourceUid) {
                     $context->uidMap[$item->sourceUid] = $existing->uid;
+                }
+
+                // An earlier try created this field, perhaps without one that has only worked now.
+                if ($existing && $item->matchedBy === 'created') {
+                    $handler = FieldManager::$plugin->getFieldHandlers()->getHandler($existing);
+                    $wanted = array_intersect_key($context->uidMap, array_flip($item->dependencies));
+                    $missing = array_unique(array_diff($wanted, $handler->getDependencyUids($handler->exportSettings($existing, $existing->getSettings()))));
+
+                    if ($missing) {
+                        $context->warnings[] = Craft::t('field-manager', '{field} was created without {fields}. Add {count, plural, =1{it} other{them}} to its layouts in Craft.', [
+                            'field' => $existing->name,
+                            'fields' => implode(', ', array_map(static fn(string $uid) => $fieldsService->getFieldByUid($uid)?->name ?? $uid, $missing)),
+                            'count' => count($missing),
+                        ]);
+                    }
                 }
 
                 $result->applied[$item->key] = ['action' => $action, 'fieldId' => $existing?->id, 'handle' => $existing?->handle ?? $item->handle, 'name' => $existing?->name ?? $item->name];
@@ -494,6 +516,24 @@ class Import extends Component
         $pending = Craft::$app->getCache()->get($this->_pendingImportKey($id));
 
         return is_array($pending) && is_array($pending['data'] ?? null) ? $pending : null;
+    }
+
+    /**
+     * Remembers which fields a partly failed import created, so reviewing it again doesn't offer to create them twice.
+     */
+    public function savePendingImportResult(string $id, ImportResult $result): void
+    {
+        if (!$pending = $this->getPendingImport($id)) {
+            return;
+        }
+
+        foreach ($result->applied as $key => $applied) {
+            if ($applied['action'] === ImportPlanItem::ACTION_CREATE && ($field = Craft::$app->getFields()->getFieldById($applied['fieldId']))) {
+                $pending['created'][$key] = $field->uid;
+            }
+        }
+
+        Craft::$app->getCache()->set($this->_pendingImportKey($id), $pending, self::PENDING_IMPORT_DURATION);
     }
 
     public function deletePendingImport(string $id): void

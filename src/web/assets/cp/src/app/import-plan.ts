@@ -140,7 +140,8 @@ export function mountImportPlan(root: HTMLElement): void {
  * Puts back the choices remembered for this import, and returns a function that remembers them again.
  */
 function rememberChoices(root: HTMLElement, key: string): () => void {
-    const controls = () => [...root.querySelectorAll<PlanControl>('select[name], input[name]:not([type="hidden"])')];
+    // Choices made before a field was created don't apply to it any more.
+    const controls = () => [...root.querySelectorAll<PlanControl>('select[name], input[name]:not([type="hidden"])')].filter((control) => !control.closest('[data-created]'));
     const saved = (safeJson(readStorage(key) ?? '') ?? {}) as Record<string, unknown>;
 
     controls().forEach((control) => {

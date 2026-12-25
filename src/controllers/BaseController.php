@@ -570,7 +570,7 @@ class BaseController extends BaseCpController
             return $this->redirect(UrlHelper::cpUrl('field-manager/import'));
         }
 
-        return $this->_renderPlan($import->createPlan($pending['data']), $pending['data'], $pending['fileName'], $id);
+        return $this->_renderPlan($import->createPlan($pending['data'], $pending['created'] ?? []), $pending['data'], $pending['fileName'], $id);
     }
 
     /**
@@ -592,13 +592,13 @@ class BaseController extends BaseCpController
         // and memory limits. Stopping partway would leave some fields imported with no results page to say which.
         App::maxPowerCaptain();
 
-        $plan = $import->createPlan($data);
+        $importId = (string)$this->request->getBodyParam('importId', '');
+        $plan = $import->createPlan($data, $import->getPendingImport($importId)['created'] ?? []);
 
         // The plan screen was built from the same data; its hash says what the site looked like then.
         $plan->hash = (string)$this->request->getRequiredBodyParam('hash');
         $result = $import->applyPlan($plan, $decisions, (bool)$this->request->getBodyParam('allowCode', false));
 
-        $importId = (string)$this->request->getBodyParam('importId', '');
         $fileName = $this->request->getBodyParam('fileName');
 
         if ($result->error) {
@@ -613,8 +613,12 @@ class BaseController extends BaseCpController
         }
 
         // Once everything's imported there's nothing left to review. After a failure, the Review step stays open.
-        if ($importId !== '' && $result->getIsSuccessful()) {
-            $import->deletePendingImport($importId);
+        if ($importId !== '') {
+            if ($result->getIsSuccessful()) {
+                $import->deletePendingImport($importId);
+            } else {
+                $import->savePendingImportResult($importId, $result);
+            }
         }
 
         return $this->renderTemplate('field-manager/import/result', [

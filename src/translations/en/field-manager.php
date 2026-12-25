@@ -380,6 +380,7 @@ return [
   '{count} new' => '{count} new',
   '{count} same as here' => '{count} same as here',
   '{created} created · {updated} updated' => '{created} created · {updated} updated',
+  '{field} was created without {fields}. Add {count, plural, =1{it} other{them}} to its layouts in Craft.' => '{field} was created without {fields}. Add {count, plural, =1{it} other{them}} to its layouts in Craft.',
   '{field}: {count, plural, =1{# field} other{# fields}} in “{layout}” aren’t on this site, so they were left out of its layout. Import those fields first, then import this one again.' => '{field}: {count, plural, =1{# field} other{# fields}} in “{layout}” aren’t on this site, so they were left out of its layout. Import those fields first, then import this one again.',
   '{filled} of {total} ({percent}%)' => '{filled} of {total} ({percent}%)',
   '{filled} of {total} elements have a value' => '{filled} of {total} elements have a value',

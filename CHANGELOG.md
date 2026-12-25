@@ -15,6 +15,7 @@
 - Fixed column choices on the Fields page resetting after a change.
 - Fixed tagged fields sorting in the wrong place by name.
 - Fixed fields losing a tag when another tag was renamed to match it.
+- Fixed tags with a numeric name losing their colour on the Fields page.
 - Fixed entry types used by CKEditor fields being listed as unused.
 
 ## 4.2.0 - 2026-12-24

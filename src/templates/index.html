@@ -22,7 +22,7 @@
 {# A field's tags, as coloured dots after its name. #}
 {% macro tagDots(row, tagColors) %}
     {% for tagName in row.tags %}
-        {% set tag = tagColors[tagName] ?? { name: tagName, color: null } %}
+        {% set tag = tagColors['t' ~ tagName] ?? { name: tagName, color: null } %}
         <span title="{{ tag.name }}">{{ _self.tagDot(tag) }}</span>
     {% endfor %}
 {% endmacro %}
@@ -165,7 +165,7 @@
         {% endif %}
     </pk-state-panel>
 {% else %}
-    {% set tagColors = tags | reduce((all, tag) => all | merge({ (tag.name): tag }), {}) %}
+    {% set tagColors = tags | reduce((all, tag) => all | merge({ ('t' ~ tag.name): tag }), {}) %}
     {% set rowsById = rows | reduce((all, row) => all | merge({ ('f' ~ row.id): row }), {}) %}
 
     <div

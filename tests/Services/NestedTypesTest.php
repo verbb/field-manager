@@ -484,6 +484,41 @@ it('uses the file’s sections as they are when the field here already has the m
         ->and(Craft::$app->getFields()->getFieldById($field->id)->sources)->toBe([$also, $missing]);
 });
 
+it('keeps what a Link field’s types are limited to when the file’s aren’t here', function() {
+    $here = 'section:' . Fixtures::section(Fixtures::entryType('News'))->uid;
+    $also = 'section:' . Fixtures::section(Fixtures::entryType('Events'))->uid;
+    $missing = 'section:' . StringHelper::UUID();
+    $groups = ['group:' . StringHelper::UUID(), 'group:' . Fixtures::categoryGroup('Topics')->uid];
+    $volume = 'volume:' . StringHelper::UUID();
+
+    // The field here allows any asset, and doesn't link to categories.
+    $field = Fixtures::field(\craft\fields\Link::class, [
+        'types' => ['entry', 'asset', 'url'],
+        'typeSettings' => ['entry' => ['sources' => [$here]], 'asset' => ['showUnpermittedVolumes' => true]],
+    ]);
+    $export = exportOf($field);
+    $export[0]['settings']['types'] = ['entry', 'asset', 'category', 'url'];
+    $export[0]['settings']['typeSettings'] = [
+        'entry' => ['sources' => [$missing, $also]],
+        'asset' => ['sources' => [$volume], 'showUnpermittedVolumes' => false],
+        'category' => ['sources' => $groups],
+    ];
+    $result = applyTo($export, ImportPlanItem::ACTION_UPDATE);
+    $updated = Craft::$app->getFields()->getFieldById($field->id);
+    $export[0]['handle'] .= 'New';
+    $created = applyTo($export, ImportPlanItem::ACTION_CREATE);
+
+    expect($updated->types)->toBe(['entry', 'asset', 'category', 'url'])
+        ->and($updated->typeSettings['entry']['sources'])->toBe([$here, $also])
+        ->and($updated->typeSettings['asset'])->toBe(['showUnpermittedVolumes' => false])
+        ->and($updated->typeSettings['category']['sources'])->toBe($groups)
+        ->and($result->warnings)->toHaveCount(2)
+        ->and($result->warnings[0])->toContain('1 section, 1 volume this site')
+        ->and($result->warnings[1])->toContain('1 category group this site')
+        ->and($created->warnings)->toHaveCount(1)
+        ->and($created->warnings[0])->toContain('1 section, 1 volume, 1 category group this site');
+})->skip(!class_exists(\craft\fields\Link::class), 'Craft added Link fields in 5.3.');
+
 it('keeps an Assets field’s whole location when the file’s volume isn’t here', function() {
     $here = 'volume:' . StringHelper::UUID();
     $gone = 'volume:' . StringHelper::UUID();

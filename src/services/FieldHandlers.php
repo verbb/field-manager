@@ -10,6 +10,7 @@ use verbb\fieldmanager\integrations\fields\CkEditor;
 use verbb\fieldmanager\integrations\fields\ContentBlock;
 use verbb\fieldmanager\integrations\fields\Entries;
 use verbb\fieldmanager\integrations\fields\Hyper;
+use verbb\fieldmanager\integrations\fields\Link;
 use verbb\fieldmanager\integrations\fields\Matrix;
 use verbb\fieldmanager\integrations\fields\Neo;
 use verbb\fieldmanager\integrations\fields\Position;
@@ -77,6 +78,7 @@ class FieldHandlers extends Component
                 Categories::class,
                 Tags::class,
                 Users::class,
+                Link::class,
                 ContentBlock::class,
                 Hyper::class,
             ],

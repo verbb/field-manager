@@ -10,8 +10,8 @@
 - Fixed Content Block fields being imported without their sub-fields, and updates emptying them.
 - Fixed cloned Content Block fields sharing their layout with the original.
 - Fixed updating Matrix fields from another project’s export replacing their entry types.
-- Fixed updating CKEditor, Entries, Assets, Categories, Tags and Users fields from another project’s export removing the entry types, sections, volumes and groups they use.
-- Fixed the import not saying when a CKEditor, Entries, Assets, Categories, Tags or Users field uses entry types, sections, volumes or groups that aren’t on the site.
+- Fixed updating CKEditor, Entries, Assets, Categories, Tags, Users and Link fields from another project’s export removing the entry types, sections, volumes and groups they use.
+- Fixed the import not saying when a CKEditor, Entries, Assets, Categories, Tags, Users or Link field uses entry types, sections, volumes or groups that aren’t on the site.
 - Fixed the import review not showing when a CKEditor field’s entry types differ.
 - Fixed Hyper fields from another project’s export being imported or updated without any link types.
 - Fixed the import not saying when fields in a Hyper field’s link types are left out.

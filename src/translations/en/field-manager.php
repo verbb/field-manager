@@ -300,6 +300,7 @@ return [
   'The disabledHealthChecks setting in the config/field-manager.php file sets which checks run, so they can’t be turned on or off here.' => 'The disabledHealthChecks setting in the config/field-manager.php file sets which checks run, so they can’t be turned on or off here.',
   'The file uses a set of link types this site doesn’t have, so a new field uses the default set.' => 'The file uses a set of link types this site doesn’t have, so a new field uses the default set.',
   'The file uses a set of link types this site doesn’t have, so an update keeps the ones the field uses here.' => 'The file uses a set of link types this site doesn’t have, so an update keeps the ones the field uses here.',
+  'The file uses {missing} this site doesn’t have, for link types the field doesn’t use here. Choose others in its settings after an update.' => 'The file uses {missing} this site doesn’t have, for link types the field doesn’t use here. Choose others in its settings after an update.',
   'The file uses {missing} this site doesn’t have, so an update keeps what the field uses here.' => 'The file uses {missing} this site doesn’t have, so an update keeps what the field uses here.',
   'The file uses {missing} this site doesn’t have. A new field needs others chosen in its settings.' => 'The file uses {missing} this site doesn’t have. A new field needs others chosen in its settings.',
   'The other site needs any field you untick, or the fields that use it won’t import.' => 'The other site needs any field you untick, or the fields that use it won’t import.',

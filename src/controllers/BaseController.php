@@ -261,7 +261,11 @@ class BaseController extends BaseCpController
         // Keeping the original's handle would clash, so the copy gets the next free one, as entry types do in Craft.
         if ($handle === $originField->handle) {
             $handle = $this->_availableFieldHandle($handle . 'Copy');
-            $name = Craft::t('field-manager', '{name} Copy', ['name' => $name]);
+
+            // A name that's been changed is kept as it was typed.
+            if ($name === $originField->name) {
+                $name = Craft::t('field-manager', '{name} Copy', ['name' => $name]);
+            }
         }
 
         $field = Craft::$app->getFields()->createField([

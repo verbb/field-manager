@@ -63,13 +63,13 @@ class Service extends Component
         foreach ($originField->getEntryTypes() as $entryType) {
             $copy = $handler->cloneEntryType($entryType);
             $createdEntryTypes[] = $copy;
-            $usage = ['id' => $copy->id];
+            $usage = [];
 
             if (isset($entryType->group) && $entryType->group !== '') {
                 $usage['group'] = $entryType->group;
             }
 
-            $usages[] = $usage;
+            $usages[] = MatrixHandler::entryTypeUsage($copy->id, $usage);
         }
 
         return $usages;

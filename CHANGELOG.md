@@ -4,6 +4,7 @@
 
 ### Fixed
 - Fixed an error on the Fields, Health and Import pages on Craft 5.5 and earlier.
+- Fixed an error when cloning or importing Matrix fields on Craft 5.5 and earlier.
 - Fixed an error when importing a Neo field with the `field-manager/import` command, when one of its block types has no fields.
 - Fixed an error when importing hundreds of fields at once from the Import page.
 - Fixed the `field-manager/export` command’s `--all` option.

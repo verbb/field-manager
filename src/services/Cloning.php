@@ -100,6 +100,27 @@ class Cloning extends Component
     }
 
     /**
+     * Returns `$name`, or on Craft 5.2 and earlier, where entry type names have to be unique, `$name` with the
+     * lowest number appended that no entry type uses yet.
+     */
+    public function getAvailableEntryTypeName(string $name): string
+    {
+        if (version_compare(Craft::$app->getVersion(), '5.3.0', '>=')) {
+            return $name;
+        }
+
+        $names = array_map(static fn($entryType) => mb_strtolower($entryType->name), Craft::$app->getEntries()->getAllEntryTypes());
+        $candidate = $name;
+        $i = 2;
+
+        while (in_array(mb_strtolower($candidate), $names, true)) {
+            $candidate = $name . ' ' . $i++;
+        }
+
+        return $candidate;
+    }
+
+    /**
      * Puts `$to` in place of `$from` in every entry type layout that uses `$from`, as Craft's field merge does:
      * where the old field's name, handle or instructions differ, they're kept as overrides on the new placement,
      * so authors and templates see the same names. Content isn't copied. Layouts owned by anything other than

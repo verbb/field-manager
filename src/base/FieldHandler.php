@@ -7,6 +7,7 @@ use Craft;
 use craft\base\Component;
 use craft\base\Field;
 use craft\base\FieldInterface;
+use craft\base\FieldLayoutElement;
 use craft\fieldlayoutelements\CustomField;
 use craft\fieldlayoutelements\Template as TemplateElement;
 use craft\helpers\Component as ComponentHelper;
@@ -133,7 +134,13 @@ abstract class FieldHandler extends Component implements FieldHandlerInterface
                 }
 
                 $layoutConfig['tabs'][$tabKey]['elements'][$elementKey]['uid'] = null;
-                $layoutConfig['tabs'][$tabKey]['elements'][$elementKey]['dateAdded'] = null;
+
+                // Craft added this in 5.3, and earlier versions refuse a property they don't know.
+                if (property_exists(FieldLayoutElement::class, 'dateAdded')) {
+                    $layoutConfig['tabs'][$tabKey]['elements'][$elementKey]['dateAdded'] = null;
+                } else {
+                    unset($layoutConfig['tabs'][$tabKey]['elements'][$elementKey]['dateAdded']);
+                }
 
                 $fieldUid = $element['fieldUid'] ?? null;
 

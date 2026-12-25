@@ -11,6 +11,7 @@ use craft\fields\Matrix as MatrixField;
 use craft\helpers\Json;
 use craft\models\EntryType;
 use craft\models\FieldLayout;
+use craft\services\Entries;
 
 use yii\base\InvalidArgumentException;
 
@@ -45,6 +46,16 @@ class Matrix extends FieldHandler
         'slugTranslationKeyFormat',
         'showStatusField',
     ];
+
+
+    /**
+     * Returns an entry type and its per-field settings in the form Matrix accepts. Before Craft 5.6, entry types
+     * had no per-field settings, and Matrix only took an ID.
+     */
+    public static function entryTypeUsage(int $entryTypeId, array $usage = []): array|int
+    {
+        return method_exists(Entries::class, 'getEntryType') ? ['id' => $entryTypeId] + $usage : $entryTypeId;
+    }
 
 
     // Public Methods
@@ -148,7 +159,7 @@ class Matrix extends FieldHandler
             $existing = $context->reuseExistingEntryTypes && is_string($entryTypeInfo['uid'] ?? null) ? $entries->getEntryTypeByUid($entryTypeInfo['uid']) : null;
 
             if ($existing) {
-                $usages[] = ['id' => $existing->id] + $usage;
+                $usages[] = self::entryTypeUsage($existing->id, $usage);
 
                 continue;
             }
@@ -162,7 +173,7 @@ class Matrix extends FieldHandler
             }
 
             $entryType = new EntryType($config + [
-                'name' => (string)($entryTypeInfo['name'] ?? ''),
+                'name' => FieldManager::$plugin->getCloning()->getAvailableEntryTypeName((string)($entryTypeInfo['name'] ?? '')),
                 // A handle that's already taken gets the lowest free number, e.g. "textBlock2".
                 'handle' => FieldManager::$plugin->getCloning()->getAvailableEntryTypeHandle((string)($entryTypeInfo['handle'] ?? '')),
             ]);
@@ -178,7 +189,7 @@ class Matrix extends FieldHandler
             }
 
             $context->createdEntryTypes[] = $entryType;
-            $usages[] = ['id' => $entryType->id] + $usage;
+            $usages[] = self::entryTypeUsage($entryType->id, $usage);
         }
 
         $settings['entryTypes'] = $usages;
@@ -205,14 +216,14 @@ class Matrix extends FieldHandler
 
             // Craft 5 entry types are designed to be shared, so a clone can use the same ones.
             if ($context->reuseExistingEntryTypes) {
-                $usages[] = ['id' => $this->_sharedEntryType($entryType)->id] + $usage;
+                $usages[] = self::entryTypeUsage($this->_sharedEntryType($entryType)->id, $usage);
 
                 continue;
             }
 
             $copy = $this->cloneEntryType($entryType);
             $context->createdEntryTypes[] = $copy;
-            $usages[] = ['id' => $copy->id] + $usage;
+            $usages[] = self::entryTypeUsage($copy->id, $usage);
         }
 
         $field->setEntryTypes($usages);
@@ -233,7 +244,7 @@ class Matrix extends FieldHandler
         }
 
         $copy = new EntryType($config + [
-            'name' => Craft::t('field-manager', '{name} Copy', ['name' => $source->name]),
+            'name' => FieldManager::$plugin->getCloning()->getAvailableEntryTypeName(Craft::t('field-manager', '{name} Copy', ['name' => $source->name])),
             'handle' => FieldManager::$plugin->getCloning()->getAvailableEntryTypeHandle($source->handle . 'Copy'),
         ]);
 

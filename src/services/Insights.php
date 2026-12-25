@@ -354,7 +354,7 @@ class Insights extends Component
             }
 
             $alias = 'f' . count($instances);
-            $instances[$alias] = ['uid' => $fieldUid, 'elementUid' => $element->uid, 'label' => $element->label ?: null, 'handle' => $element->handle ?: null];
+            $instances[$alias] = ['uid' => $fieldUid, 'elementUid' => $element->uid, 'label' => Usage::getVisibleLabel($element->label), 'handle' => $element->handle ?: null];
 
             // Values stored in the content column; others (relations, Matrix) are counted elsewhere.
             if ($field::dbType() !== null && $field->getValueSql() !== null) {

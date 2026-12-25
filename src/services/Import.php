@@ -1191,7 +1191,7 @@ class Import extends Component
                     }
 
                     $rows[] = [
-                        'name' => (($element['label'] ?? null) ?: $name),
+                        'name' => Usage::getVisibleLabel($element['label'] ?? null) ?? $name,
                         'handle' => (($element['handle'] ?? null) ?: $handle),
                         'type' => $typeName,
                         'missing' => !$field && !$fromFile,
@@ -1204,7 +1204,7 @@ class Import extends Component
                 $label = $this->_shortClassName($elementType);
 
                 $rows[] = [
-                    'name' => is_string($element['label'] ?? null) && $element['label'] !== '' ? $element['label'] : $label,
+                    'name' => Usage::getVisibleLabel($element['label'] ?? null) ?? $label,
                     'handle' => '',
                     'type' => $label,
                     'missing' => false,

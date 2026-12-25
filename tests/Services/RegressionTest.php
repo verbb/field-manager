@@ -65,6 +65,23 @@ it('combines two tags when one is renamed to match the other', function() {
     }
 });
 
+it('doesn’t read a hidden label as a name', function() {
+    expect(Usage::getVisibleLabel('__blank__'))->toBeNull()
+        ->and(Usage::getVisibleLabel(''))->toBeNull()
+        ->and(Usage::getVisibleLabel('Summary'))->toBe('Summary');
+
+    $field = Fixtures::plainText(['name' => 'Hidden Name']);
+    $entryType = Fixtures::entryType('Hidden Label', [$field]);
+    $layout = $entryType->getFieldLayout();
+    $layout->getCustomFieldElements()[0]->label = '__blank__';
+    Craft::$app->getEntries()->saveEntryType($entryType);
+
+    $listed = array_values(array_filter(FieldManager::$plugin->getUsage()->getLayouts(), static fn(array $item) => $item['uid'] === $layout->uid))[0];
+    $labels = array_column(array_filter($listed['tabs'][0]['fields'], static fn(array $item) => !$item['native']), 'label');
+
+    expect($labels)->toBe(['Hidden Name']);
+});
+
 it('imports a Matrix field listed before the fields it uses', function() {
     $matrix = Fixtures::matrix();
     $nested = $matrix->getEntryTypes()[0]->getFieldLayout()->getCustomFields();

@@ -63,6 +63,19 @@ class Usage extends Component
     ];
 
 
+    // Static Methods
+    // =========================================================================
+
+    /**
+     * Returns the label a layout gives a field, or `null` if it doesn't have one of its own. Craft stores a hidden
+     * label as `__blank__`.
+     */
+    public static function getVisibleLabel(mixed $label): ?string
+    {
+        return is_string($label) && $label !== '' && $label !== '__blank__' ? $label : null;
+    }
+
+
     // Public Methods
     // =========================================================================
 
@@ -104,7 +117,7 @@ class Usage extends Component
                         'url' => $owner['url'],
                         'layoutId' => $layout->id,
                         'elementUid' => $element->uid,
-                        'label' => $element->label ?: null,
+                        'label' => self::getVisibleLabel($element->label),
                         'handle' => $element->handle ?: null,
                         'nestedIn' => $owner['entryTypeId'] ? ($nestedIn[$owner['entryTypeId']] ?? []) : [],
                         'tab' => $tab->name,
@@ -294,14 +307,18 @@ class Usage extends Component
                             continue;
                         }
 
+                        // Craft names the field after its label in the layout, hidden or not, so a hidden one needs the field's own.
+                        $label = self::getVisibleLabel($element->label);
+                        $name = $label ?? (Craft::$app->getFields()->getFieldByUid($field->uid)?->name ?? $field->name);
+
                         $fields[] = [
                             'native' => false,
                             'elementUid' => $element->uid,
-                            'label' => $element->label ?: $field->name,
+                            'label' => $name,
                             'fieldId' => $field->id,
                             'name' => $field->name,
                             'handle' => $element->handle ?: $field->handle,
-                            'renamed' => ($element->label && $element->label !== $field->name) || ($element->handle && $element->handle !== $field->handle),
+                            'renamed' => ($label !== null && $label !== $field->name) || ($element->handle && $element->handle !== $field->handle),
                             'required' => (bool)$element->required,
                             'type' => $field instanceof MissingField ? $field->expectedType : $field::displayName(),
                             'icon' => Cp::iconSvg($field::icon()),

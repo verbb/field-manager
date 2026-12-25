@@ -18,6 +18,7 @@
 - Fixed fields losing a tag when another tag was renamed to match it.
 - Fixed tags with a numeric name losing their colour on the Fields page.
 - Fixed entry types used by CKEditor fields being listed as unused.
+- Fixed the user and address field layouts being shown as unused or without a name.
 
 ## 4.2.0 - 2026-12-24
 

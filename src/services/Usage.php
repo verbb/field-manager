@@ -11,6 +11,7 @@ use craft\base\FieldInterface;
 use craft\db\Query;
 use craft\db\Table;
 use craft\fieldlayoutelements\BaseField;
+use craft\elements\Address;
 use craft\elements\Asset;
 use craft\elements\Category;
 use craft\elements\Entry;
@@ -53,6 +54,12 @@ class Usage extends Component
         'craft\commerce\elements\Order' => 'Orders',
         'craft\commerce\elements\Product' => 'Product Types',
         'craft\commerce\elements\Variant' => 'Variants',
+    ];
+
+    // Core element types with a single layout: what Craft calls it, and where it's edited.
+    private const SINGLE_LAYOUT_TYPES = [
+        Address::class => ['Address Fields', 'settings/addresses'],
+        User::class => ['User Profile Fields', 'settings/users/fields'],
     ];
 
 
@@ -179,6 +186,20 @@ class Usage extends Component
                 }
             } catch (Throwable) {
                 // An element type registered by a disabled plugin can throw here; its layouts show as unowned.
+            }
+        }
+
+        // Craft has one layout each for users and addresses, which it doesn't attach a provider to.
+        foreach (self::SINGLE_LAYOUT_TYPES as $type => [$label, $path]) {
+            $layout = Craft::$app->getFields()->getLayoutByType($type);
+
+            if ($layout->uid && !isset($owners[$layout->uid])) {
+                $owners[$layout->uid] = [
+                    'label' => Craft::t('app', $label),
+                    'group' => $this->_groupName($type),
+                    'url' => UrlHelper::cpUrl($path),
+                    'entryTypeId' => null,
+                ];
             }
         }
 

@@ -13,8 +13,10 @@ use craft\events\FieldEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\TemplateEvent;
 use craft\helpers\Html;
+use craft\helpers\ProjectConfig as ProjectConfigHelper;
 use craft\helpers\UrlHelper;
 use craft\services\Fields;
+use craft\services\ProjectConfig;
 use craft\web\CpScreenResponseBehavior;
 use craft\web\Response;
 use craft\web\UrlManager;
@@ -64,6 +66,17 @@ class FieldManager extends Plugin
 
         // Field Manager stays available read-only where admin changes are off, so production can be audited.
         $this->hasCpSection = $this->getService()->isCpSectionEnabled();
+    }
+
+    /**
+     * Saves some of the plugin's settings and keeps the rest. Craft's `savePluginSettings()` replaces the stored
+     * settings with just the ones it's given.
+     */
+    public function savePartialSettings(array $settings): bool
+    {
+        $stored = Craft::$app->getProjectConfig()->get(ProjectConfig::PATH_PLUGINS . '.' . $this->handle . '.settings') ?? [];
+
+        return Craft::$app->getPlugins()->savePluginSettings($this, array_replace(ProjectConfigHelper::unpackAssociativeArrays($stored), $settings));
     }
 
     public function getPluginName(): string

@@ -124,7 +124,7 @@ class HealthController extends BaseCpController
             $disabled[] = $check;
         }
 
-        if (!Craft::$app->getPlugins()->savePluginSettings($plugin, ['disabledHealthChecks' => $disabled])) {
+        if (!$plugin->savePartialSettings(['disabledHealthChecks' => $disabled])) {
             return $this->asFailure(Craft::t('field-manager', 'Couldn’t save the health checks.'));
         }
 
@@ -142,7 +142,7 @@ class HealthController extends BaseCpController
         $enabled = (array)$this->request->getBodyParam('enabledChecks', []);
         $disabled = array_values(array_diff(array_keys($plugin->getInsights()->getCheckDefinitions()), $enabled));
 
-        if (!Craft::$app->getPlugins()->savePluginSettings($plugin, ['disabledHealthChecks' => $disabled])) {
+        if (!$plugin->savePartialSettings(['disabledHealthChecks' => $disabled])) {
             return $this->asFailure(Craft::t('field-manager', 'Couldn’t save the health checks.'));
         }
 

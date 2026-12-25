@@ -88,7 +88,7 @@ class Tags extends Component
             }
         }
 
-        return Craft::$app->getPlugins()->savePluginSettings(FieldManager::$plugin, [
+        return FieldManager::$plugin->savePartialSettings([
             'fieldTags' => $fieldTags,
             'tags' => $definitions,
         ]);
@@ -115,7 +115,7 @@ class Tags extends Component
 
         $definitions[] = ['name' => $name, 'color' => Color::tryFrom((string)$color)?->value];
 
-        return Craft::$app->getPlugins()->savePluginSettings(FieldManager::$plugin, ['tags' => $definitions]);
+        return FieldManager::$plugin->savePartialSettings(['tags' => $definitions]);
     }
 
     /**
@@ -186,7 +186,7 @@ class Tags extends Component
         $fieldTags = $settings->fieldTags;
         unset($fieldTags[$fieldUid]);
 
-        return Craft::$app->getPlugins()->savePluginSettings(FieldManager::$plugin, ['fieldTags' => $fieldTags]);
+        return FieldManager::$plugin->savePartialSettings(['fieldTags' => $fieldTags]);
     }
 
 

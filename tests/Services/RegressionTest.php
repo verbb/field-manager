@@ -29,6 +29,23 @@ function storedSettings(): array
     return Craft::$app->getProjectConfig()->get('plugins.field-manager.settings') ?? [];
 }
 
+it('keeps the other settings when a tag is added', function() {
+    $field = Fixtures::plainText();
+
+    try {
+        Craft::$app->getPlugins()->savePluginSettings(FieldManager::$plugin, ['pluginName' => 'Field Tidy', 'disabledHealthChecks' => [Insights::CHECK_HANDLE_STYLE]]);
+        FieldManager::$plugin->getTags()->saveFieldTags([$field->uid], ['SEO'], []);
+        FieldManager::$plugin->getTags()->createTag('Legacy');
+
+        expect(storedSettings()['pluginName'])->toBe('Field Tidy')
+            ->and(storedSettings()['disabledHealthChecks'])->toBe([Insights::CHECK_HANDLE_STYLE])
+            ->and(FieldManager::$plugin->getTags()->getFieldTags($field->uid))->toBe(['SEO']);
+    } finally {
+        Craft::$app->getPlugins()->savePluginSettings(FieldManager::$plugin, ['pluginName' => 'Field Manager']);
+        clearTags();
+    }
+});
+
 it('asks for another review when a suggested handle has been taken since', function() {
     $field = Fixtures::plainText();
     $export = json_decode(json_encode(FieldManager::$plugin->getExport()->export([$field->id])), true);

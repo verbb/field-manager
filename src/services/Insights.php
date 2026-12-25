@@ -459,24 +459,7 @@ class Insights extends Component
 
     private function _duplicateGroup(array $members, bool $identical, array $usages): array
     {
-        $mergeable = true;
-        $reason = null;
-        $first = $members[0];
-
-        foreach (array_slice($members, 1) as $member) {
-            if (!$first instanceof MergeableFieldInterface || !$member instanceof MergeableFieldInterface) {
-                $mergeable = false;
-                $reason = Craft::t('field-manager', '{type} fields don’t support merging.', ['type' => $first::displayName()]);
-
-                break;
-            }
-
-            if (!$first->canMergeFrom($member, $reason) || !$member->canMergeInto($first, $reason)) {
-                $mergeable = false;
-
-                break;
-            }
-        }
+        [$mergeable, $reason] = $this->_canMerge($members);
 
         return [
             'fields' => array_map(static fn(FieldInterface $field) => [
@@ -493,6 +476,42 @@ class Insights extends Component
             // Craft asks which field to keep when the command runs.
             'command' => 'php craft fields/merge ' . implode(' ', array_map(static fn(FieldInterface $field) => $field->handle, $members)),
         ];
+    }
+
+    /**
+     * Returns whether Craft's `fields/merge` command can merge the fields, and why not. Craft can keep any one of
+     * them, so they can be merged if at least one can take in all of the others.
+     */
+    private function _canMerge(array $members): array
+    {
+        foreach ($members as $member) {
+            if (!$member instanceof MergeableFieldInterface) {
+                return [false, Craft::t('field-manager', '{type} fields don’t support merging.', ['type' => $member::displayName()])];
+            }
+        }
+
+        $firstReason = null;
+
+        foreach ($members as $persisting) {
+            $canMerge = true;
+
+            foreach ($members as $member) {
+                $reason = null;
+
+                if ($member !== $persisting && (!$persisting->canMergeFrom($member, $reason) || !$member->canMergeInto($persisting, $reason))) {
+                    $canMerge = false;
+                    $firstReason ??= $reason;
+
+                    break;
+                }
+            }
+
+            if ($canMerge) {
+                return [true, null];
+            }
+        }
+
+        return [false, $firstReason];
     }
 
     private function _fieldItems(array $fields, ?callable $detail = null): array

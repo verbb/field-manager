@@ -19,6 +19,7 @@
 - Fixed tags with a numeric name losing their colour on the Fields page.
 - Fixed entry types used by CKEditor fields being listed as unused.
 - Fixed the user and address field layouts being shown as unused or without a name.
+- Fixed Health saying Craft can’t merge some Matrix fields that it can.
 
 ## 4.2.0 - 2026-12-24
 

@@ -6,7 +6,7 @@ The Health page finds fields worth tidying up: duplicates, fields nothing uses, 
 
 ## Fill Rates
 
-Fill rates show how many entries and other elements have a value for each field. Counting them can take a while on a big site, so choose **Calculate fill rates** to run it as a queue job, then reload the page when the job finishes. The results stay until you recalculate them. The Fields page shows them in its **Filled In** column, and a field's [Used In list](fields.md#where-a-field-is-used) shows them for each layout it's in.
+Fill rates show how many entries and other elements have a value for each field. Counting them can take a while on a big site, so choose **Calculate fill rates** to run it as a queue job, then reload the page when the job finishes. The results stay until you recalculate them or clear Craft's data caches. The Fields page shows them in its **Filled In** column, and a field's [Used In list](fields.md#where-a-field-is-used) shows them for each layout it's in.
 
 Fill rates count the content of the site you calculate them on, so they're most accurate on production, where the real content is. Where admin changes are turned off, such as on production, Field Manager opens on this page, and calculating fill rates still works because it changes nothing.
 

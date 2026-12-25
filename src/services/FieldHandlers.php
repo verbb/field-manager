@@ -7,6 +7,7 @@ use verbb\fieldmanager\events\RegisterFieldHandlersEvent;
 use verbb\fieldmanager\integrations\fields\Assets;
 use verbb\fieldmanager\integrations\fields\CkEditor;
 use verbb\fieldmanager\integrations\fields\ContentBlock;
+use verbb\fieldmanager\integrations\fields\Hyper;
 use verbb\fieldmanager\integrations\fields\Matrix;
 use verbb\fieldmanager\integrations\fields\Neo;
 use verbb\fieldmanager\integrations\fields\Position;
@@ -69,6 +70,7 @@ class FieldHandlers extends Component
                 Position::class,
                 Assets::class,
                 ContentBlock::class,
+                Hyper::class,
             ],
         ]);
 

@@ -4,6 +4,7 @@
 
 ### Changed
 - Improved the Fields page’s loading time on sites with a lot of content.
+- Updated Plugin Kit to 2.6.1 and the frontend build toolchain to Vite 8.3.8.
 
 ### Fixed
 - Fixed adding a tag, or turning a health check on or off, resetting the plugin’s other settings.

@@ -11,13 +11,13 @@
         "test:cp": "npm run build && node tests/browser-cp/run.mjs"
     },
     "devDependencies": {
-        "@playwright/test": "^1.62.1",
+        "@playwright/test": "^1.66.1",
         "esbuild": "^0.28.2",
-        "typescript": "^5.7.3",
-        "vite": "^8.3.5"
+        "typescript": "^6.0.3",
+        "vite": "^8.3.8"
     },
     "dependencies": {
-        "@verbb/plugin-kit-icons": "^2.4.0",
-        "@verbb/plugin-kit-web": "^2.4.0"
+        "@verbb/plugin-kit-icons": "^2.6.1",
+        "@verbb/plugin-kit-web": "^2.6.1"
     }
 }

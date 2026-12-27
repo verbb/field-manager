@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.3.0 - 2026-12-28
 
 ### Changed
 - Improved the Fields page’s loading time on sites with a lot of content.

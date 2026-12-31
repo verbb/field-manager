@@ -266,7 +266,7 @@
                             <div class="field-manager-check-footer">
                                 <span class="flex-grow">{{ 'Values stored come from before a field was taken out of its layouts.' | t('field-manager') }}</span>
                                 {% if canMakeChanges and check.items | length > 1 %}
-                                    <button type="button" class="btn small field-manager-btn-danger" data-health-delete-all="{{ check.items | map(item => fields[item.fieldId].dialog ?? null) | filter(f => f) | values | json_encode }}">{{ 'Delete all {count}…' | t('field-manager', { count: check.items | length }) }}</button>
+                                    <button type="button" class="btn small field-manager-btn-danger" data-health-delete-all="{{ check.items | map(item => (fields[item.fieldId].dialog ?? null)) | filter(f => f) | values | json_encode }}">{{ 'Delete all {count}…' | t('field-manager', { count: check.items | length }) }}</button>
                                 {% endif %}
                             </div>
                         {% endif %}

@@ -10,7 +10,7 @@
 
 {% set colorOptions = [{ label: 'None' | t('app'), value: '' }] %}
 {% for color in ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose', 'gray'] %}
-    {% set colorOptions = colorOptions | merge([{ label: color | ucfirst | t('app'), value: color }]) %}
+    {% set colorOptions = colorOptions | merge([{ label: color | capitalize | t('app'), value: color }]) %}
 {% endfor %}
 
 {% block settingsContent %}

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed a waiting “Calculating field fill rates” job stopping the rest of Craft’s queue while Field Manager is disabled. The job now fails instead, and can be retried from the queue manager once Field Manager is enabled again.
+
 ## 4.3.0 - 2026-12-28
 
 ### Changed

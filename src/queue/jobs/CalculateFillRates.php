@@ -25,6 +25,8 @@ class CalculateFillRates extends BaseJob
 
     protected function defaultDescription(): ?string
     {
-        return Craft::t('field-manager', 'Calculating field fill rates');
+        // Craft also asks for this just before running the job, where an error would stop the rest of the queue. Field Manager’s
+        // translations aren’t available while it’s disabled.
+        return FieldManager::$plugin ? Craft::t('field-manager', 'Calculating field fill rates') : 'Calculating field fill rates';
     }
 }
